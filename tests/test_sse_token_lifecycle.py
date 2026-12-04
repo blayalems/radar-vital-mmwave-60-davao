@@ -18,10 +18,13 @@ Covers two guarantees that were previously missing:
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -35,7 +38,7 @@ from rvt_trainer.api.auth import (
     login_operator,
     reset_pin_with_recovery,
 )
-from rvt_trainer.monolith import _ControlHandler
+from rvt_trainer.monolith import _ControlHandler, _ControlServer
 
 
 # ---------------------------------------------------------------------------
@@ -312,6 +315,90 @@ def test_concurrent_mint_reap_pop_does_not_raise(sessions_root):
         t.join(timeout=5.0)
 
     assert not errors, f"concurrent access raised: {errors!r}"
+
+
+def _http_json(base: str, path: str, method: str = "GET", token: str = "", payload=None):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"} if data is not None else {}
+    if token:
+        headers["X-RVT-Auth"] = token
+    request = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read().decode("utf-8"))
+
+
+def test_http_sse_token_mint_subscribe_and_logout_lifecycle(sessions_root):
+    server = _ControlServer("127.0.0.1", 0, sessions_root, bind_mode="lan", mock=True)
+    server.start()
+    base = f"http://127.0.0.1:{server.httpd.server_port}"
+    try:
+        server.httpd.auth_tokens.add("pairing-token-only")
+        status, created = _http_json(
+            base,
+            "/api/operator-profiles",
+            method="POST",
+            token="pairing-token-only",
+            payload={"display_name": "HTTP Operator", "initials": "HO", "pin": "123456"},
+        )
+        assert status == 200, created
+        operator_id = created["operator"]["operator_id"]
+
+        status, login_body = _http_json(
+            base,
+            "/api/auth/login",
+            method="POST",
+            token="pairing-token-only",
+            payload={"operator_id": operator_id, "pin": "123456"},
+        )
+        assert status == 200, login_body
+        op_token = login_body["token"]
+
+        status, sse_body = _http_json(base, "/api/auth/sse-token", method="POST", token=op_token, payload={})
+        assert status == 200, sse_body
+        sse_tok = sse_body["sse_token"]
+        assert server.httpd.sse_tokens[sse_tok]["operator_id"] == operator_id
+
+        # Pairing token must not authorize /api/auth/logout; only operator token succeeds.
+        pair_logout_status, _ = _http_json(base, "/api/auth/logout", method="POST", token="pairing-token-only", payload={})
+        assert pair_logout_status == 401
+        assert op_token in server.httpd.operator_sessions
+
+        logout_status, logout_body = _http_json(base, "/api/auth/logout", method="POST", token=op_token, payload={})
+        assert logout_status == 200, logout_body
+        assert op_token not in server.httpd.operator_sessions
+        assert sse_tok not in server.httpd.sse_tokens
+
+        # Revoked operator and SSE tokens must be rejected over HTTP.
+        mint_after_status, _ = _http_json(base, "/api/auth/sse-token", method="POST", token=op_token, payload={})
+        assert mint_after_status == 401
+        sub_revoked_status, _ = _http_json(base, f"/api/events/subscribe?token={sse_tok}")
+        assert sub_revoked_status == 401
+
+        # Fresh login + SSE mint + single-use EventSource subscription + replay rejection.
+        status, login2 = _http_json(
+            base,
+            "/api/auth/login",
+            method="POST",
+            payload={"operator_id": operator_id, "pin": "123456"},
+        )
+        assert status == 200
+        status, sse2 = _http_json(base, "/api/auth/sse-token", method="POST", token=login2["token"], payload={})
+        assert status == 200
+        fresh_tok = sse2["sse_token"]
+        req = urllib.request.Request(f"{base}/api/events/subscribe?token={fresh_tok}", method="GET")
+        with urllib.request.urlopen(req, timeout=5) as stream_resp:
+            assert stream_resp.status == 200
+            assert "text/event-stream" in (stream_resp.headers.get("Content-Type") or "")
+            first_line = stream_resp.readline().decode("utf-8")
+            assert first_line.startswith("event: ping")
+
+        replay_status, _ = _http_json(base, f"/api/events/subscribe?token={fresh_tok}")
+        assert replay_status == 401
+    finally:
+        server.stop()
 
 
 if __name__ == "__main__":

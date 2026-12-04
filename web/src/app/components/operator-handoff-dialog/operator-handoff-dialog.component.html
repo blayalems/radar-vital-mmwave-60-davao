@@ -1,8 +1,8 @@
 <h2 mat-dialog-title>Operator handoff</h2>
 <mat-dialog-content class="handoff-dialog">
   <section class="handoff-hero">
-    <div>
-      <p class="eyebrow">Active context</p>
+    <div class="handoff-context-copy">
+      <p class="handoff-context-label">Active context</p>
       <h3>{{ state.currentSessionId() || 'No active session id' }}</h3>
       <p>{{ state.setup().subject_label || 'Unlabelled subject' }} · {{ state.setup().station_label || 'Station not set' }}</p>
     </div>

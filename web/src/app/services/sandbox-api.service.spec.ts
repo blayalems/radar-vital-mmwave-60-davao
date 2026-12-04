@@ -373,4 +373,47 @@ describe('SandboxApiService', () => {
     expect(exported.ok).toBe(true);
     expect(exported.content).toContain('% SANDBOX DEMO DATA — NOT FOR MANUSCRIPT SUBMISSION');
   });
+
+  it('matches backend schema_version constants and persists /api/session/annotations in memory', () => {
+    const trainingStatus = service.request('/api/sessions/sandbox_s1/training/status') as { schema_version: string };
+    expect(trainingStatus.schema_version).toBe('rvt-training-progress-v12.0');
+
+    const buffer = service.request('/api/session/buffer?seconds=30') as { schema_version: string };
+    expect(buffer.schema_version).toBe('rvt-live-events-v12.0');
+
+    sessionStore.currentSessionId.set('sandbox_ann_1');
+    const saved = service.request('/api/session/annotations', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'upsert',
+        chart_key: 'hr',
+        annotation: { id: 'ann-1', label: 'Movement', xPct: 0.25 }
+      })
+    }) as { ok: boolean; entry: { id: string; chart_key: string; label: string } };
+    expect(saved.ok).toBe(true);
+    expect(saved.entry).toMatchObject({ id: 'ann-1', chart_key: 'hr', label: 'Movement' });
+
+    const loaded = service.request('/api/sessions/sandbox_ann_1/annotations') as {
+      schema_version: string;
+      session_id: string;
+      annotations: Array<{ id: string; chart_key: string; label: string }>;
+    };
+    expect(loaded.schema_version).toBe('rvt-chart-annotations-v12.0');
+    expect(loaded.session_id).toBe('sandbox_ann_1');
+    expect(loaded.annotations).toHaveLength(1);
+    expect(loaded.annotations[0]).toMatchObject({ id: 'ann-1', chart_key: 'hr', label: 'Movement' });
+
+    service.request('/api/session/annotations', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'delete',
+        chart_key: 'hr',
+        annotation: { id: 'ann-1' }
+      })
+    });
+    const afterDelete = service.request('/api/sessions/sandbox_ann_1/annotations') as {
+      annotations: Array<{ id: string }>;
+    };
+    expect(afterDelete.annotations).toEqual([]);
+  });
 });

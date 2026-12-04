@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { ApiService } from './api.service';
+import { ApiRequestError, ApiService } from './api.service';
 import { StateService } from './state.service';
 import { ChartAnnotation } from '../models/rvt.models';
 
@@ -15,14 +15,35 @@ export class AnnotationService {
 
   // Active annotations for the current loaded session
   readonly currentAnnotations = signal<ChartAnnotation[]>([]);
+  readonly lastError = signal<string | null>(null);
+
+  canAnnotate(): boolean {
+    const sessionId = this.state.currentSessionId();
+    if (!sessionId) return false;
+    if (this.isSandboxSession(sessionId) || this.state.sessionActive()) return true;
+    const status = String(this.state.lastPayload()?.meta?.status || '').toLowerCase();
+    return ['running', 'active', 'recording', 'starting', 'collecting'].includes(status);
+  }
+
+  private isSandboxSession(sessionId: string): boolean {
+    return (
+      sessionId === 'mock' ||
+      sessionId.startsWith('mock') ||
+      sessionId.startsWith('sandbox_') ||
+      Boolean(this.state.demoSourceActive?.()) ||
+      Boolean(this.state.autoDemoActive?.()) ||
+      Boolean(this.state.demoMode?.()) ||
+      Boolean(this.state.ctlOn?.() && this.state.ctlStatus?.()?.mode === 'sandbox')
+    );
+  }
 
   async loadAnnotations(sessionId: string): Promise<void> {
+    this.lastError.set(null);
     if (!sessionId) {
       this.currentAnnotations.set([]);
       return;
     }
-    const isSandbox = sessionId === 'mock' || sessionId.startsWith('mock') || this.state.autoDemoActive() || this.state.demoMode() || (this.state.ctlOn() && this.state.ctlStatus()?.mode === 'sandbox');
-    if (isSandbox) {
+    if (this.isSandboxSession(sessionId)) {
       const sandboxMap = this.sandboxAnnotations();
       this.currentAnnotations.set(sandboxMap[sessionId] || []);
       return;
@@ -32,6 +53,8 @@ export class AnnotationService {
       const resp = await this.api.request<{ ok?: boolean; annotations?: ChartAnnotation[] }>(`/api/sessions/${encodeURIComponent(sessionId)}/annotations`);
       if (resp && Array.isArray(resp.annotations)) {
         this.currentAnnotations.set(resp.annotations);
+      } else {
+        this.currentAnnotations.set([]);
       }
     } catch (e) {
       console.warn('Failed to load annotations from API, falling back to empty', e);
@@ -40,30 +63,37 @@ export class AnnotationService {
   }
 
   async saveAnnotation(chartKey: string, ann: Omit<ChartAnnotation, 'chart_key'>, action: 'upsert' | 'delete' = 'upsert'): Promise<void> {
+    this.lastError.set(null);
     const sessionId = this.state.currentSessionId();
-    if (!sessionId) return;
+    if (!sessionId) {
+      const message = 'Annotations require an active recording session.';
+      this.lastError.set(message);
+      throw new ApiRequestError(message, 404, 'NO_ACTIVE_SESSION');
+    }
 
     const fullAnn: ChartAnnotation = {
       ...ann,
       chart_key: chartKey
     };
 
-    const isSandbox = sessionId === 'mock' || sessionId.startsWith('mock') || this.state.autoDemoActive() || this.state.demoMode() || (this.state.ctlOn() && this.state.ctlStatus()?.mode === 'sandbox');
-    if (isSandbox) {
+    if (this.isSandboxSession(sessionId)) {
       this.sandboxAnnotations.update(map => {
         const list = map[sessionId] ? [...map[sessionId]] : [];
-        if (action === 'delete') {
-          const filtered = list.filter(a => !(a.id === ann.id && a.chart_key === chartKey));
-          return { ...map, [sessionId]: filtered };
-        } else {
-          const filtered = list.filter(a => !(a.id === ann.id && a.chart_key === chartKey));
+        const filtered = list.filter(a => !(a.id === ann.id && a.chart_key === chartKey));
+        if (action !== 'delete') {
           filtered.push(fullAnn);
-          return { ...map, [sessionId]: filtered };
         }
+        return { ...map, [sessionId]: filtered };
       });
       // Sync current annotations signal
       this.currentAnnotations.set(this.sandboxAnnotations()[sessionId] || []);
       return;
+    }
+
+    if (!this.state.sessionActive()) {
+      const message = 'Annotations require an active recording session.';
+      this.lastError.set(message);
+      throw new ApiRequestError(message, 404, 'NO_ACTIVE_SESSION');
     }
 
     try {
@@ -79,6 +109,14 @@ export class AnnotationService {
       // Reload annotations to be fully in sync with backend logic
       await this.loadAnnotations(sessionId);
     } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'NO_ACTIVE_SESSION') {
+        const message = 'Annotations require an active recording session.';
+        this.state.sessionActive.set(false);
+        this.lastError.set(message);
+        throw new ApiRequestError(message, 404, 'NO_ACTIVE_SESSION');
+      }
+      const fallback = e instanceof Error && e.message ? e.message : 'Failed to save annotation.';
+      this.lastError.set(fallback);
       console.error('Failed to save annotation', e);
       throw e;
     }

@@ -1,4 +1,4 @@
-<mat-card class="settings-card premium-card report-issue-card">
+<mat-card class="settings-card report-issue-card">
   <mat-card-header>
     <mat-icon mat-card-avatar class="card-avatar">bug_report</mat-icon>
     <mat-card-title>Report an Issue</mat-card-title>
@@ -15,7 +15,7 @@
         maxlength="500"
         [ngModel]="userText()"
         (ngModelChange)="userText.set($event)"
-        placeholder="Describe what went wrong — this pre-fills the issue description."
+        placeholder="Describe what went wrong to pre-fill the issue description."
         aria-label="Short issue description"
       ></textarea>
       <mat-hint align="end">{{ userText().length }} / 500</mat-hint>

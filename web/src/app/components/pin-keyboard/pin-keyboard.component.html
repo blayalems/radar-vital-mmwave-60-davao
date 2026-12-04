@@ -13,7 +13,7 @@
     <span class="pin-dot" [class.filled]="pin.length >= 6"></span>
   </div>
 
-  <div class="error-text" *ngIf="error || lockoutSeconds > 0">
+  <div class="error-text" role="alert" *ngIf="error || lockoutSeconds > 0">
     <span *ngIf="lockoutSeconds > 0">Too many failed attempts. Try again in {{ lockoutSeconds }} seconds.</span>
     <span *ngIf="error && lockoutSeconds === 0">{{ error }}</span>
   </div>
@@ -31,10 +31,10 @@
     <button mat-button type="button" (click)="pressKey('8')" [disabled]="loading || lockoutSeconds > 0">8</button>
     <button mat-button type="button" (click)="pressKey('9')" [disabled]="loading || lockoutSeconds > 0">9</button>
 
-    <button mat-button type="button" (click)="pressKey('clear')" [disabled]="loading || lockoutSeconds > 0" title="Clear PIN" class="key-clear">C</button>
+    <button mat-button type="button" (click)="pressKey('clear')" [disabled]="loading || lockoutSeconds > 0" title="Clear PIN" aria-label="Clear PIN" class="key-clear">C</button>
     <button mat-button type="button" (click)="pressKey('0')" [disabled]="loading || lockoutSeconds > 0">0</button>
-    <button mat-button type="button" (click)="pressKey('backspace')" [disabled]="loading || lockoutSeconds > 0" title="Backspace" class="key-backspace">
-      <span class="material-symbols-rounded">backspace</span>
+    <button mat-button type="button" (click)="pressKey('backspace')" [disabled]="loading || lockoutSeconds > 0" title="Backspace" aria-label="Backspace" class="key-backspace">
+      <span class="material-symbols-rounded" aria-hidden="true">backspace</span>
     </button>
   </div>
 

@@ -22,7 +22,7 @@
   box-shadow: none !important;
   background: var(--md-sys-color-surface-container) !important;
   color: var(--md-sys-color-on-surface);
-  transition: background-color .25s ease, border-radius .25s ease;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-radius 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Selector card */
@@ -163,7 +163,7 @@
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container) !important;
   color: var(--md-sys-color-on-surface);
-  transition: background-color .25s ease, color .25s ease, border-color .25s ease;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .verdict-hero-card[data-verdict="ready"],
@@ -209,12 +209,11 @@
   min-width: 200px;
 }
 
-.verdict-meta .eyebrow {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  opacity: 0.75;
+.verdict-meta .verdict-kicker {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.85;
 }
 
 .verdict-meta h2 {
@@ -260,7 +259,7 @@
 
 .verdict-hero-card .verdict-badge-box {
   background: color-mix(in srgb, currentColor 10%, transparent);
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   padding: 10px 14px;
 }
 
@@ -409,15 +408,14 @@
 }
 
 .compare-item strong {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .compare-item span {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
   color: var(--md-sys-color-on-surface);
 }
@@ -539,10 +537,9 @@
 .reference-section {
   display: grid;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--rv-r2);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: transparent;
 }
 
 .reference-section-header {
@@ -558,6 +555,7 @@
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -578,8 +576,7 @@
   gap: 4px;
   padding: 10px 12px;
   border-radius: var(--rv-r2);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .observer-slot-card.masked .observer-value {
@@ -589,6 +586,7 @@
 
 .observer-value {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.92rem;
 }
@@ -609,12 +607,11 @@
   gap: 10px;
   padding: 12px;
   border-radius: var(--rv-r2);
-  border: 1px solid var(--md-sys-color-primary);
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .adjudication-panel.discrepancy {
-  border-color: var(--md-sys-color-error);
+  background: color-mix(in srgb, var(--md-sys-color-error-container) 32%, var(--md-sys-color-surface-container-low));
 }
 
 .adjudication-stats {
@@ -623,6 +620,26 @@
   align-items: center;
   gap: 10px;
   font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.adjudicated-lock-details {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.adjudicated-rationale-text {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface);
+  max-width: 65ch;
+}
+
+.adjudicated-at-text {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.76rem;
 }
 
 .discrepancy-badge {
@@ -668,10 +685,9 @@
 .reference-aux-box {
   display: grid;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--rv-r2);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: transparent;
 }
 
 .reference-aux-box.disabled-box {
@@ -773,20 +789,20 @@
 .report-empty-state mat-card-content {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 60px;
+  padding: 40px 32px;
   gap: 12px;
   color: var(--md-sys-color-on-surface-variant);
-  text-align: center;
-  max-width: 560px;
-  margin: 40px auto;
+  text-align: left;
+  max-width: 65ch;
+  margin: 24px auto;
 }
 
 .empty-icon {
-  font-size: 4rem;
-  width: 64px;
-  height: 64px;
+  font-size: 3rem;
+  width: 48px;
+  height: 48px;
   color: var(--md-sys-color-outline);
 }
 
@@ -799,15 +815,16 @@
 
 .report-empty-state p {
   font-size: 0.9rem;
-  opacity: 0.8;
+  opacity: 0.85;
   margin: 0;
   line-height: 1.5;
+  max-width: 65ch;
 }
 
 .report-empty-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   margin-top: 4px;
 }
@@ -841,6 +858,7 @@
 
 .quality-stat strong {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -1030,6 +1048,7 @@
 
 .compare-delta-table tbody td {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface);
 }
 

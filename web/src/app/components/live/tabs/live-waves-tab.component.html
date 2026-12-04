@@ -24,14 +24,14 @@
           </span>
         </div>
         @if (context().showBreathTable()) {
-          <div class="canvas-plot-container">
-            <rvt-chart-data-table [series]="context().state.lastPayload()?.series" [limit]="120" label="Breathing Waveform Samples" />
+          <div class="table-plot-container">
+            <rvt-chart-data-table mode="waves" [series]="context().state.lastPayload()?.series" [limit]="120" label="Breathing Waveform Samples" />
           </div>
         } @else {
           <div class="canvas-plot-container bg-pink-tint">
             <wave-canvas #breathCanvas
               [data]="context().breathSeries()"
-              color="rgba(97, 105, 198, 0.95)"
+              color="var(--rv-rr, #0e7c72)"
               chartKey="breath"
               [ariaLabel]="context().breathChartLabel()"
               [annotations]="context().breathAnnotations()"
@@ -70,14 +70,14 @@
           </span>
         </div>
         @if (context().showHeartTable()) {
-          <div class="canvas-plot-container">
-            <rvt-chart-data-table [series]="context().state.lastPayload()?.series" [limit]="120" label="Heartbeat Waveform Samples" />
+          <div class="table-plot-container">
+            <rvt-chart-data-table mode="waves" [series]="context().state.lastPayload()?.series" [limit]="120" label="Heartbeat Waveform Samples" />
           </div>
         } @else {
           <div class="canvas-plot-container bg-teal-tint">
             <wave-canvas #heartCanvas
               [data]="context().heartSeries()"
-              color="rgba(0, 164, 150, 0.95)"
+              color="var(--rv-hr, #b62e63)"
               chartKey="heart"
               [ariaLabel]="context().heartChartLabel()"
               [annotations]="context().heartAnnotations()"

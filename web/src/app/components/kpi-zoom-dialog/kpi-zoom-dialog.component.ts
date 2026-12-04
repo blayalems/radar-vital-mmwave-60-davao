@@ -103,6 +103,7 @@ export interface KpiZoomDialogData {
     .hero-value {
       font-size: 36px;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
       color: var(--md-sys-color-on-surface, #0f172a);
     }
     .hero-unit {
@@ -121,6 +122,7 @@ export interface KpiZoomDialogData {
     }
     .meta-value {
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--md-sys-color-primary, #00a496);
     }
     .zoom-canvas-container {
@@ -128,9 +130,8 @@ export interface KpiZoomDialogData {
       height: 180px;
       background: var(--md-sys-color-surface-container, #ffffff);
       border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-      border-radius: 12px;
+      border-radius: var(--rv-r1, 12px);
       overflow: hidden;
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
     }
     .zoom-chart-canvas {
       width: 100%;
@@ -144,11 +145,11 @@ export interface KpiZoomDialogData {
       padding: 12px 16px;
       background: var(--md-sys-color-secondary-container, #e2e8f0);
       color: var(--md-sys-color-on-secondary-container, #334155);
-      border-radius: 8px;
+      border-radius: var(--rv-r2, 8px);
       font-size: 13px;
     }
     .info-icon {
-      color: var(--md-sys-color-secondary, #6169c6);
+      color: var(--md-sys-color-primary, #36618e);
     }
     .info-text {
       display: flex;
@@ -157,6 +158,7 @@ export interface KpiZoomDialogData {
     }
     .threshold-vals {
       opacity: 0.9;
+      font-variant-numeric: tabular-nums;
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -270,6 +272,8 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     const canvas = this.zoomCanvas.nativeElement;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
     const dpr = window.devicePixelRatio || 1;
 
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -282,6 +286,11 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
+    const pad = 20;
+    const innerW = w - pad * 2;
+    const innerH = h - pad * 2;
+    if (innerW <= 0 || innerH <= 0) return;
+
     const spark = this.state.spark();
     let data: number[] = [];
     switch (this.data.metric) {
@@ -291,15 +300,13 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
       case 'dist': data = spark.dist; break;
     }
 
-    if (data.length < 2) return;
-
-    const pad = 20;
-    const innerW = w - pad * 2;
-    const innerH = h - pad * 2;
+    const isPositiveMetric = this.data.metric === 'hr' || this.data.metric === 'rr';
+    const validPoints = data.filter(val => Number.isFinite(val) && (!isPositiveMetric || val > 0));
+    if (data.length < 2 || validPoints.length < 2) return;
 
     const thresholds = this.state.kpiThresholds();
-    let minV = Math.min(...data);
-    let maxV = Math.max(...data);
+    let minV = Math.min(...validPoints);
+    let maxV = Math.max(...validPoints);
 
     if (this.data.metric === 'hr') {
       minV = Math.min(minV, thresholds.hrLow - 10);
@@ -315,6 +322,7 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     const rootStyle = getComputedStyle(document.documentElement);
     const outlineColor = rootStyle.getPropertyValue('--md-sys-color-outline-variant').trim() || '#e2e8f0';
     const labelColor = rootStyle.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#64748b';
+    const errorColor = rootStyle.getPropertyValue('--md-sys-color-error').trim() || '#ba1a1a';
     ctx.strokeStyle = outlineColor;
     ctx.fillStyle = labelColor;
     ctx.font = '10px Roboto, sans-serif';
@@ -331,11 +339,13 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
       ctx.fillText(Math.round(gridVal).toString(), 4, y + 3);
     }
 
-    // Draw safety thresholds as dotted red lines
+    // Draw safety thresholds as dotted lines using semantic error token
     if (this.hasThresholds()) {
       const low = this.getThresholdLow();
       const high = this.getThresholdHigh();
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)'; // warn red
+      ctx.save();
+      ctx.strokeStyle = errorColor;
+      ctx.globalAlpha = 0.45;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
 
@@ -351,25 +361,38 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
       ctx.lineTo(w - pad, yHigh);
       ctx.stroke();
 
-      ctx.setLineDash([]); // reset line dash
+      ctx.restore();
     }
 
-    // Draw Main Trend Curve
-    ctx.strokeStyle = this.data.color;
+    // Draw Main Trend Curve (breaking cleanly across NaN / <=0 dropouts)
+    ctx.strokeStyle = this.resolveColor(this.data.color, rootStyle);
     ctx.lineWidth = 3.5;
     ctx.beginPath();
 
     const count = data.length;
+    let inSegment = false;
     data.forEach((val, idx) => {
+      if (!Number.isFinite(val) || (isPositiveMetric && val <= 0)) {
+        inSegment = false;
+        return;
+      }
       const x = pad + (idx / (count - 1)) * innerW;
       const y = pad + innerH - ((val - minV) / diff) * innerH;
 
-      if (idx === 0) {
+      if (!inSegment) {
         ctx.moveTo(x, y);
+        inSegment = true;
       } else {
         ctx.lineTo(x, y);
       }
     });
     ctx.stroke();
+  }
+
+  private resolveColor(raw: string, rootStyle: CSSStyleDeclaration): string {
+    const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(raw.trim());
+    if (!match) return raw;
+    const resolved = rootStyle.getPropertyValue(match[1]).trim();
+    return resolved || match[2] || '#36618e';
   }
 }

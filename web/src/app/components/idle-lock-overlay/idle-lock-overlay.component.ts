@@ -68,22 +68,37 @@ export class IdleLockOverlayComponent {
   resetNewPin = '';
   hostResetPin = '';
   resetError = signal<string | null>(null);
+  private hostResetPending = false;
+  private wasLocked = false;
 
   constructor() {
     effect(() => {
-      if (this.isLocked()) {
+      const locked = this.isLocked();
+      if (locked) {
+        if (!this.wasLocked) {
+          this.pinKeyboard?.reset();
+        }
         void this.auth.loadProfiles();
+      } else if (this.wasLocked) {
+        this.cancelReset();
+        this.pinKeyboard?.reset();
       }
+      this.wasLocked = locked;
     });
 
     effect(() => {
       const current = this.auth.currentOperator();
+      const list = this.auth.profiles();
       if (current) {
         this.selectedOperator.set(current);
       } else {
-        const list = this.auth.profiles();
+        const existing = this.selectedOperator();
         if (list.length === 1) {
           this.selectedOperator.set(list[0]);
+        } else if (existing && !list.some(profile => profile.operator_id === existing.operator_id)) {
+          this.selectedOperator.set(null);
+        } else if (list.length === 0) {
+          this.selectedOperator.set(null);
         }
       }
     });
@@ -181,6 +196,7 @@ export class IdleLockOverlayComponent {
 
   startForgotPin(): void {
     this.resetError.set(null);
+    this.hostResetPending = false;
     const profiles = this.auth.profiles();
     const selected = this.selectedOperator();
     if (selected) {
@@ -202,11 +218,18 @@ export class IdleLockOverlayComponent {
     this.resetOperator.set(op);
     this.recoveryCode = '';
     this.resetNewPin = '';
+    this.hostResetPin = '';
     this.resetError.set(null);
-    this.resetStep.set('enter-code');
+    if (this.hostResetPending) {
+      this.hostResetPending = false;
+      this.resetStep.set('host-reset-pin');
+    } else {
+      this.resetStep.set('enter-code');
+    }
   }
 
   cancelReset(): void {
+    this.hostResetPending = false;
     this.resetStep.set('idle');
     this.resetOperator.set(null);
     this.recoveryCode = '';
@@ -261,9 +284,12 @@ export class IdleLockOverlayComponent {
     } else if (profiles.length === 1) {
       this.resetOperator.set(profiles[0]);
     } else {
-      // Need to pick operator first
       this.resetOperator.set(null);
+      this.hostResetPending = true;
+      this.resetStep.set('select-operator');
+      return;
     }
+    this.hostResetPending = false;
     this.hostResetPin = '';
     this.resetStep.set('host-reset-pin');
   }

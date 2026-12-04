@@ -68,7 +68,7 @@
   width: 100%;
   min-height: 204px;
   padding: 18px;
-  border-radius: var(--rv-r1, 22px);
+  border-radius: var(--rv-r1, 12px);
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   background: var(--md-sys-color-surface-container-lowest, #ffffff);
   box-shadow: none;
@@ -79,9 +79,8 @@
   font: inherit;
   text-align: inherit;
   cursor: pointer;
-  transition: transform var(--dur-emphasized, 380ms) var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-             border-color var(--dur-emphasized, 380ms) var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-             box-shadow var(--dur-emphasized, 380ms) var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .kpi-metric-card.kpi-hr {
@@ -103,9 +102,7 @@
 }
 
 .kpi-metric-card:hover {
-  transform: translateY(-3px);
   border-color: var(--md-sys-color-outline, #94a3b8);
-  box-shadow: var(--md-sys-elevation-2, 0 4px 12px rgba(0, 0, 0, 0.10));
 }
 
 .kpi-card-header {
@@ -134,9 +131,7 @@
 :host-context(body.zen-mode) .kpi-metric-card.kpi-hr .kpi-card-header > span,
 :host-context(body.zen-mode) .kpi-metric-card.kpi-rr .kpi-card-header > span {
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -265,10 +260,8 @@
   margin-left: 0.4rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 600;
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
   border: 1px solid var(--md-sys-color-outline-variant);

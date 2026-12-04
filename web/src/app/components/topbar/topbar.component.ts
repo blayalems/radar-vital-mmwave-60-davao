@@ -80,7 +80,7 @@ export class TopbarComponent {
   });
   protected readonly isDemoStatus = this.sourceMode.simulated;
   protected readonly statusIcon = computed(() => {
-    if (this.isDemoStatus()) return '';
+    if (this.isDemoStatus()) return 'science';
     if (this.state.ctlStatus()?.ok === false) return 'cloud_off';
     if (this.state.paused()) return 'pause_circle';
     return 'sensors';
@@ -203,7 +203,8 @@ export class TopbarComponent {
         voiceAlerts: this.state.voiceAlertsEnabled(),
         thresholds: this.state.kpiThresholds()
       },
-      lastPayload: this.state.lastLivePayload(),
+      lastPayload: this.state.lastLivePayload() || this.state.lastPayload(),
+      source: this.state.demoSourceActive() ? 'demo' : 'live',
       snaps: this.state.snaps()
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -212,7 +213,7 @@ export class TopbarComponent {
     a.href = url;
     a.download = `rvt_export_${Date.now()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.state.triggerHaptic('success');
   }
 

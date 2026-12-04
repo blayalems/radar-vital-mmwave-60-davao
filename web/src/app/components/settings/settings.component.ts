@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -156,6 +156,10 @@ export class SettingsComponent {
   protected readonly endpointInput = signal(this.serverLifecycle.serverAddress());
   protected readonly pinInput = signal('');
   protected readonly connectionBusy = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
+  private endpointDirty = false;
+  private soundResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly bleScanBusy = signal(false);
   protected readonly bleScanDevices = signal<BleScanDevice[]>([]);
@@ -168,9 +172,9 @@ export class SettingsComponent {
     desc: string;
     dots: string[];
   }[] = [
-    { id: 'azure', name: 'Azure Expressive', desc: 'Default azure palette with 22px card radii.', dots: ['#36618e', '#b62e63', '#0e7c72', '#e3edf8'] },
-    { id: 'bloom', name: 'Pixel Bloom', desc: 'Violet palette with 28px rounded surfaces.', dots: ['#6750a4', '#c8424d', '#1d8a7a', '#e9e1f8'] },
-    { id: 'mint', name: 'Clinical Mint', desc: 'Green palette with tighter 16px radii.', dots: ['#1e6b52', '#b12f5d', '#21698c', '#dfeee5'] },
+    { id: 'azure', name: 'Azure Expressive', desc: 'Default clinical azure surface and accent tokens.', dots: ['#36618e', '#b62e63', '#0e7c72', '#e3edf8'] },
+    { id: 'bloom', name: 'Pixel Bloom', desc: 'Tonal violet palette with deep plum accents.', dots: ['#6750a4', '#c8424d', '#1d8a7a', '#e9e1f8'] },
+    { id: 'mint', name: 'Clinical Mint', desc: 'High-clarity green clinical contrast palette.', dots: ['#1e6b52', '#b12f5d', '#21698c', '#dfeee5'] },
   ];
 
   selectPalette(id: PaletteId): void {
@@ -192,6 +196,34 @@ export class SettingsComponent {
 
   constructor() {
     this.refreshStorageEstimate();
+    effect(() => {
+      const discovered = this.serverLifecycle.serverAddress();
+      if (!this.endpointDirty && discovered !== untracked(() => this.endpointInput())) {
+        this.endpointInput.set(discovered);
+      }
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.soundResetTimer !== null) clearTimeout(this.soundResetTimer);
+      if (this.reloadTimer !== null) clearTimeout(this.reloadTimer);
+    });
+  }
+
+  protected onEndpointInputChange(value: string): void {
+    this.endpointDirty = true;
+    this.endpointInput.set(value);
+  }
+
+  private resolveEndpointInput(): string {
+    const trimmed = this.endpointInput().trim();
+    if (trimmed) return trimmed;
+    if (typeof window !== 'undefined' && this.serverLifecycle.platform() !== 'exe') {
+      const protocol = window.location.protocol;
+      const host = window.location.hostname;
+      if ((protocol === 'http:' || protocol === 'https:') && !host.endsWith('github.io')) {
+        return window.location.origin;
+      }
+    }
+    return this.serverLifecycle.serverAddress() || 'http://127.0.0.1:8765';
   }
 
   protected settingsCardMatches(id: SettingsGroupId): boolean {
@@ -222,9 +254,13 @@ export class SettingsComponent {
     }
     this.audio.playAlertBeep('warn');
     this.audio.speakAlert('Sound check passed.', 'ok', true);
-    
+
     if (!wasEnabled) {
-      setTimeout(() => this.state.audioAlertsEnabled.set(false), 500);
+      if (this.soundResetTimer !== null) clearTimeout(this.soundResetTimer);
+      this.soundResetTimer = setTimeout(() => {
+        this.soundResetTimer = null;
+        this.state.audioAlertsEnabled.set(false);
+      }, 500);
     }
   }
 
@@ -242,13 +278,19 @@ export class SettingsComponent {
 
   async reconnectTrainer(): Promise<void> {
     this.connectionBusy.set(true);
-    this.serverLifecycle.setServerAddress(this.endpointInput());
+    this.serverLifecycle.setServerAddress(this.resolveEndpointInput());
+    this.endpointDirty = false;
     this.sourceMode.setManualDemo(false);
     try {
       await this.serverLifecycle.retryConnection();
       const connected = this.serverLifecycle.status() === 'running';
+      const fallbackActive = this.state.autoDemoOnDisconnect() || this.state.demoMode();
       this.snackBar.open(
-        connected ? 'Trainer connection established.' : 'Trainer unavailable; sandbox preview remains active.',
+        connected
+          ? 'Trainer connection established.'
+          : fallbackActive
+            ? 'Trainer unavailable; sandbox preview remains active.'
+            : 'Trainer unavailable; live telemetry remains disconnected.',
         'Dismiss',
         { duration: 5000 }
       );
@@ -259,7 +301,8 @@ export class SettingsComponent {
 
   async pairWithPin(): Promise<void> {
     this.connectionBusy.set(true);
-    this.serverLifecycle.setServerAddress(this.endpointInput());
+    this.serverLifecycle.setServerAddress(this.resolveEndpointInput());
+    this.endpointDirty = false;
     try {
       await this.api.exchangePairPin(this.pinInput());
       this.pinInput.set('');
@@ -288,6 +331,7 @@ export class SettingsComponent {
     try {
       const mode = checked ? 'lan' : 'local';
       await this.serverLifecycle.restartServer(mode);
+      this.endpointDirty = false;
       this.endpointInput.set(this.serverLifecycle.serverAddress());
     } catch (error: unknown) {
       this.snackBar.open(
@@ -310,6 +354,7 @@ export class SettingsComponent {
     this.connectionBusy.set(true);
     try {
       await this.serverLifecycle.restartServer('lan');
+      this.endpointDirty = false;
       this.endpointInput.set(this.serverLifecycle.serverAddress());
     } catch (error: unknown) {
       this.snackBar.open(
@@ -342,7 +387,6 @@ export class SettingsComponent {
       data: { title, message, confirmLabel },
       restoreFocus: true,
       panelClass: 'm3-dialog-panel',
-      backdropClass: 'rvt-modal-blur-backdrop',
       ariaLabel: title
     }).afterClosed()));
   }
@@ -379,13 +423,18 @@ export class SettingsComponent {
     this.consentRecord.set(null);
     this.state.triggerHaptic('destructiveAccept');
     this.snackBar.open('Consent withdrawn. Reloading consent gate...', 'Dismiss', { duration: 1200 });
-    window.setTimeout(() => window.location.reload(), 350);
+    if (this.reloadTimer !== null) clearTimeout(this.reloadTimer);
+    this.reloadTimer = window.setTimeout(() => {
+      this.reloadTimer = null;
+      window.location.reload();
+    }, 350);
   }
 
   async startPythonServer(): Promise<void> {
     this.connectionBusy.set(true);
     try {
       await this.serverLifecycle.startServer(this.serverLifecycle.bindMode());
+      this.endpointDirty = false;
       this.endpointInput.set(this.serverLifecycle.serverAddress());
     } finally {
       this.connectionBusy.set(false);
@@ -405,6 +454,7 @@ export class SettingsComponent {
     this.connectionBusy.set(true);
     try {
       await this.serverLifecycle.restartServer();
+      this.endpointDirty = false;
       this.endpointInput.set(this.serverLifecycle.serverAddress());
     } finally {
       this.connectionBusy.set(false);
@@ -413,7 +463,8 @@ export class SettingsComponent {
 
   async retryPythonServer(): Promise<void> {
     this.connectionBusy.set(true);
-    this.serverLifecycle.setServerAddress(this.endpointInput());
+    this.serverLifecycle.setServerAddress(this.resolveEndpointInput());
+    this.endpointDirty = false;
     try {
       await this.serverLifecycle.retryConnection();
       this.snackBar.open(
@@ -427,7 +478,8 @@ export class SettingsComponent {
   }
 
   openPairPage(): void {
-    this.serverLifecycle.setServerAddress(this.endpointInput());
+    this.serverLifecycle.setServerAddress(this.resolveEndpointInput());
+    this.endpointDirty = false;
     this.serverLifecycle.openPairPage();
   }
 
@@ -589,12 +641,12 @@ export class SettingsComponent {
             ? Math.max(limits.min, Math.min(limits.max, Math.round(value)))
             : current[key];
         };
-        this.state.kpiThresholds.set({
+        this.state.kpiThresholds.set(this.normalizeThresholds({
           hrLow: clampThreshold('hrLow'),
           hrHigh: clampThreshold('hrHigh'),
           rrLow: clampThreshold('rrLow'),
           rrHigh: clampThreshold('rrHigh')
-        });
+        }));
       }
       const liveBufferSeconds = Number(raw['liveBufferSeconds']);
       if (Number.isFinite(liveBufferSeconds)) {
@@ -676,10 +728,39 @@ export class SettingsComponent {
   }
 
   onThresholdSliderChange(key: 'hrLow' | 'hrHigh' | 'rrLow' | 'rrHigh', val: number) {
-    this.state.kpiThresholds.update(t => ({
-      ...t,
-      [key]: val
-    }));
+    const num = Number(val);
+    if (!Number.isFinite(num)) return;
+    this.state.kpiThresholds.update(t => this.normalizeThresholds({ ...t, [key]: num }, key));
+  }
+
+  private normalizeThresholds(candidate: KpiThresholds, editedKey?: keyof KpiThresholds): KpiThresholds {
+    const clamp = (k: keyof KpiThresholds, value: number): number => {
+      const limits = KPI_THRESHOLD_META[k];
+      return Math.max(limits.min, Math.min(limits.max, Math.round(value)));
+    };
+    let hrLow = clamp('hrLow', candidate.hrLow);
+    let hrHigh = clamp('hrHigh', candidate.hrHigh);
+    if (hrLow >= hrHigh) {
+      if (editedKey === 'hrHigh') {
+        hrLow = Math.max(KPI_THRESHOLD_META.hrLow.min, hrHigh - 1);
+        hrHigh = Math.max(hrHigh, hrLow + 1);
+      } else {
+        hrHigh = Math.min(KPI_THRESHOLD_META.hrHigh.max, hrLow + 1);
+        hrLow = Math.min(hrLow, hrHigh - 1);
+      }
+    }
+    let rrLow = clamp('rrLow', candidate.rrLow);
+    let rrHigh = clamp('rrHigh', candidate.rrHigh);
+    if (rrLow >= rrHigh) {
+      if (editedKey === 'rrHigh') {
+        rrLow = Math.max(KPI_THRESHOLD_META.rrLow.min, rrHigh - 1);
+        rrHigh = Math.max(rrHigh, rrLow + 1);
+      } else {
+        rrHigh = Math.min(KPI_THRESHOLD_META.rrHigh.max, rrLow + 1);
+        rrLow = Math.min(rrLow, rrHigh - 1);
+      }
+    }
+    return { hrLow, hrHigh, rrLow, rrHigh };
   }
 
   onLiveBufferChange(val: string) {

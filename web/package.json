@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "16.9.0",
+  "version": "16.10.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -13,9 +13,11 @@
   "packageManager": "npm@11.12.1",
   "overrides": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "cross-spawn": "7.1.2",
     "piscina": "5.3.2",
     "glob": "14.0.6",
     "minimatch": "11.0.9",
+    "tar": "8.1.2",
     "@angular/build": {
       "undici": "7.30.2"
     },

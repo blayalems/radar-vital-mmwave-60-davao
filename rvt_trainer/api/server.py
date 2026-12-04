@@ -11,10 +11,11 @@ import secrets
 import shutil
 import ssl
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
-from functools import partial
+from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
@@ -230,6 +231,7 @@ def _server_scheme(server) -> str:
     return "https" if bool(getattr(server, "tls_enabled", False)) else "http"
 
 
+@lru_cache(maxsize=16)
 def _qr_png_bytes(text: str, scale: int = 8, border: int = 4) -> bytes:
     """Return a small QR-L PNG for pairing URLs without third-party dependencies."""
     import binascii
@@ -499,8 +501,33 @@ def _ensure_self_signed_cert(cert_path: str, key_path: str, host: str):
         .add_extension(x509.SubjectAlternativeName(alt_names), critical=False)
         .sign(private_key, hashes.SHA256())
     )
-    key.write_bytes(private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
+    key_bytes = private_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    )
+    tmp_key_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=str(key.parent),
+            prefix=".rvt_key_",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_key_path = Path(handle.name)
+            handle.write(key_bytes)
+        os.chmod(tmp_key_path, 0o600)
+        os.replace(str(tmp_key_path), str(key))
+        os.chmod(key, 0o600)
+    finally:
+        if tmp_key_path is not None and tmp_key_path.exists():
+            try:
+                tmp_key_path.unlink()
+            except OSError:
+                pass
     cert.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    os.chmod(cert, 0o644)
 
 
 def _reason_tooltips(prefix: str, names: Dict[int, str], noun: str) -> Dict[str, str]:
@@ -669,7 +696,9 @@ class _ControlHandler(SimpleHTTPRequestHandler):
                 pass
 
     def log_message(self, format, *args):
-        _append_trainer_log("[HTTP] " + (format % args if args else format))
+        rendered = format % args if args else str(format)
+        sanitized = re.sub(r"(/[^\s?\"']*)\?[^\s\"']*", r"\1", rendered)
+        _append_trainer_log("[HTTP] " + sanitized)
 
     def _trusted_local_request(self) -> bool:
         host = (self.client_address[0] if self.client_address else "") or ""
@@ -941,20 +970,28 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         ):
             return
         if route_name == "update_manifest":
+            now = time.time()
             with _manifest_cache_lock:
-                now = time.time()
-                if _manifest_cache["data"] is not None and now - _manifest_cache["ts"] < 300:
-                    self._send_json(200, _manifest_cache["data"])
-                    return
-                try:
-                    # Fetching under the manifest cache lock ensures only one concurrent request triggers network fetch
-                    with urllib.request.urlopen(UPDATE_MANIFEST_URL, timeout=3) as response:
-                        payload = json.loads(response.read().decode("utf-8"))
-                    _manifest_cache["data"] = payload
-                    _manifest_cache["ts"] = now
-                    self._send_json(200, payload)
-                except Exception as e:
-                    self._send_json(502, {"ok": False, "error": {"code": "PROXY_ERROR", "message": f"Failed to fetch update manifest: {str(e)}"}} )
+                cached = _manifest_cache["data"]
+                cached_ts = _manifest_cache["ts"]
+            if cached is not None and now - cached_ts < 300:
+                self._send_json(200, cached)
+                return
+            try:
+                # Perform network I/O outside _manifest_cache_lock so slow upstream fetches never stall concurrent callers
+                with urllib.request.urlopen(UPDATE_MANIFEST_URL, timeout=3) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except Exception as e:
+                _append_trainer_log(f"[UPDATE] manifest fetch failed: {type(e).__name__}")
+                self._send_json(
+                    502,
+                    {"ok": False, "error": {"code": "PROXY_ERROR", "message": "Failed to fetch update manifest."}},
+                )
+                return
+            with _manifest_cache_lock:
+                _manifest_cache["data"] = payload
+                _manifest_cache["ts"] = time.time()
+            self._send_json(200, payload)
             return
         if route_name == "auth_validate":
             token = ((self.headers.get("X-RVT-Auth") or self.headers.get("X-RVT-Token") or "") if getattr(self, "headers", None) else "").strip()
@@ -1544,6 +1581,8 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         if route_name == "auth_exchange":
             client_ip = (self.client_address[0] if self.client_address else "") or "unknown"
             status, payload = _exchange_pair_pin(self.server, str(body.get("pin") or ""), client_ip)
+            if status == 200:
+                _qr_png_bytes.cache_clear()
             self._send_json(status, payload, cache_control="no-store")
             return
         if route_name == "operator_profiles_create":
@@ -2192,6 +2231,7 @@ class _ControlServer:
         self.httpd.sse_tokens = {}
         if bind_mode == "lan":
             _make_pair_pin(self.httpd)
+            _qr_png_bytes.cache_clear()
         origin = _advertised_origin(self.httpd)
         connect_src = "'self'" if bind_mode == "local" else f"'self' {origin}"
         self.httpd.content_security_policy = (

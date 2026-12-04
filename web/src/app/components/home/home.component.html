@@ -23,7 +23,7 @@
   }
 
   @if (installPrompt.showBanner()) {
-  <mat-card class="install-prompt-card premium-card" role="region" aria-labelledby="installPromptTitle">
+  <mat-card class="install-prompt-card" role="region" aria-labelledby="installPromptTitle">
     <div class="install-prompt-icon" aria-hidden="true">
       <mat-icon>install_mobile</mat-icon>
     </div>
@@ -76,8 +76,8 @@
 
     <!-- PREFLIGHT CHECKS PASSED -->
     <mat-card class="home-stat-card">
-      <div class="home-stat-ic home-stat-blue">
-        <mat-icon>check_circle</mat-icon>
+      <div class="home-stat-ic home-stat-checks">
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
       </div>
       <div class="home-stat-copy">
         <div class="home-stat-title">Checks passed</div>
@@ -92,8 +92,8 @@
 
     <!-- SESSION SETUP CONFIGURATION -->
     <mat-card class="home-stat-card">
-      <div class="home-stat-ic home-stat-purple">
-        <mat-icon>settings</mat-icon>
+      <div class="home-stat-ic home-stat-setup">
+        <mat-icon aria-hidden="true">settings</mat-icon>
       </div>
       <div class="home-stat-copy">
         <div class="home-stat-title">Session setup</div>
@@ -106,8 +106,8 @@
 
     <!-- ENVIRONMENT AND STATION -->
     <mat-card class="home-stat-card">
-      <div class="home-stat-ic home-stat-teal">
-        <mat-icon>monitor_heart</mat-icon>
+      <div class="home-stat-ic home-stat-environment">
+        <mat-icon aria-hidden="true">monitor_heart</mat-icon>
       </div>
       <div class="home-stat-copy">
         <div class="home-stat-title">Environment</div>
@@ -119,15 +119,15 @@
     </mat-card>
   </div>
 
-  @if (!state.lastPayload() && state.sessionItems().length === 0) {
-  <mat-card class="home-empty-card premium-card" role="status">
+  @if (!state.lastPayload() && state.sessionItems().length === 0 && !sessionsError()) {
+  <mat-card class="home-empty-card" role="status">
     <mat-icon class="empty-icon" aria-hidden="true">monitor_heart</mat-icon>
     <div class="home-empty-copy">
       <strong>No telemetry data loaded yet</strong>
       <span>Run preflight, connect the trainer, or start a demo session before interpreting vitals or report history.</span>
     </div>
     <button mat-flat-button type="button" class="mat-tonal-button" (click)="runPreflight()" [disabled]="isPreflightRunningSignal()">
-      <mat-icon>{{ isPreflightRunningSignal() ? 'sync' : 'fact_check' }}</mat-icon>
+      <mat-icon aria-hidden="true">{{ isPreflightRunningSignal() ? 'sync' : 'fact_check' }}</mat-icon>
       Run preflight
     </button>
   </mat-card>
@@ -137,7 +137,6 @@
     <!-- SETUP FORM CARD -->
     <mat-card class="setup-config-card">
       <mat-card-header>
-        <mat-icon mat-card-avatar class="header-avatar-ic">tune</mat-icon>
         <mat-card-title>Session setup</mat-card-title>
         <mat-card-subtitle>Configure the telemetry recording parameters.</mat-card-subtitle>
       </mat-card-header>
@@ -167,7 +166,13 @@
             <button mat-flat-button type="button" class="mat-tonal-button duration-chip" [class.active]="selectedDuration === 1200" [attr.aria-pressed]="selectedDuration === 1200" (click)="selectDuration(1200)">20m</button>
             <mat-form-field appearance="outline" class="duration-custom-field" subscriptSizing="dynamic">
               <mat-label>Custom minutes</mat-label>
-              <input matInput type="number" min="1" max="60" step="1" [ngModel]="state.setup().customDuration" (ngModelChange)="selectCustomDurationMinutes($event)" aria-label="Custom recording duration in minutes">
+              <input matInput type="number" min="1" max="60" step="1"
+                     [ngModel]="customMinutesInput()"
+                     (focus)="onCustomMinutesFocus()"
+                     (ngModelChange)="onCustomMinutesInput($event)"
+                     (blur)="commitCustomDurationMinutes()"
+                     (keydown.enter)="commitCustomDurationMinutes()"
+                     aria-label="Custom recording duration in minutes">
             </mat-form-field>
           </div>
           }
@@ -198,7 +203,7 @@
           <label class="field-label" id="bleAddressLabel">{{ 'home.bleAddress' | translate:i18n.locale():i18n.revision() }}</label>
           <div class="field-controls">
             <mat-form-field appearance="outline" class="form-field-full">
-              <input matInput [ngModel]="state.setup().ble_address" (ngModelChange)="updateSetup('ble_address', $event)" (blur)="onFormChange()" placeholder="e.g. 10:22:33:9E:8F:63" aria-labelledby="bleAddressLabel">
+              <input matInput [ngModel]="state.setup().ble_address" (ngModelChange)="updateSetup('ble_address', $event)" (blur)="onFormChange()" placeholder="10:22:33:9E:8F:63" aria-labelledby="bleAddressLabel">
             </mat-form-field>
             <button mat-flat-button (click)="scanBleDevices()" [disabled]="isScanningBle()" class="mat-tonal-button icon-action-btn pair-sensor-btn" aria-label="Pair BLE oximeter">
               <mat-icon>{{ isScanningBle() ? 'sync' : 'bluetooth' }}</mat-icon>
@@ -263,6 +268,12 @@
               }
             </mat-select>
           </mat-form-field>
+          @if (subjectProfilesError()) {
+          <div class="inline-load-error" role="alert">
+            <span>{{ subjectProfilesError() }}</span>
+            <button mat-button type="button" (click)="loadSubjectProfiles()">Retry</button>
+          </div>
+          }
         </div>
 
         <!-- OPERATOR LABELS -->
@@ -310,7 +321,7 @@
         @if (preflightChecksSignal().length && checksPassedCount() < preflightChecksSignal().length && !hasBlockingPreflightFailureSignal()) {
           <p class="start-gate-hint" role="status">
             <mat-icon aria-hidden="true">info</mat-icon>
-            {{ preflightChecksSignal().length - checksPassedCount() }} preflight {{ preflightChecksSignal().length - checksPassedCount() === 1 ? 'check needs' : 'checks need' }} review — starting is still allowed.
+            {{ preflightChecksSignal().length - checksPassedCount() }} preflight {{ preflightChecksSignal().length - checksPassedCount() === 1 ? 'check needs' : 'checks need' }} review. Starting is still allowed.
           </p>
         }
         <button
@@ -342,7 +353,6 @@
     <!-- LIVE RADAR SCOPE PREVIEW -->
     <mat-card class="radar-scope-card">
       <mat-card-header>
-        <mat-icon mat-card-avatar class="header-avatar-ic">radar</mat-icon>
         <mat-card-title>Live radar scope</mat-card-title>
         <mat-card-subtitle>Range calibration and placement cues.</mat-card-subtitle>
       </mat-card-header>
@@ -379,7 +389,7 @@
         <!-- 60-SEC SPARKLINE TREND GRAPH -->
         <div class="scope-trend-container">
           <div class="trend-header">
-            <span>Trend — last 60 s</span>
+            <span>Trend: last 60 s</span>
             <div class="trend-legend">
               <span class="legend-dot hr"></span><span>HR</span>
               <span class="legend-dot rr"></span><span>RR</span>
@@ -397,11 +407,6 @@
     role="region"
     aria-labelledby="releaseCompatibilityTitle">
     <mat-card-header>
-      <mat-icon mat-card-avatar class="header-avatar-ic" aria-hidden="true">
-        {{ compatibility.summary().state === 'compatible' ? 'verified' :
-           compatibility.summary().state === 'incompatible' ? 'sync_problem' :
-           compatibility.summary().state === 'checking' ? 'sync' : 'help' }}
-      </mat-icon>
       <div>
         <mat-card-title id="releaseCompatibilityTitle">Release compatibility</mat-card-title>
         <mat-card-subtitle>Dashboard, trainer, firmware, serial, and schema handshake.</mat-card-subtitle>
@@ -435,7 +440,6 @@
   <!-- QUICKCHECK / PREFLIGHT CHECKLIST CARDS -->
   <mat-card class="preflight-card-stack">
     <mat-card-header class="preflight-header-row">
-      <mat-icon mat-card-avatar class="header-avatar-ic">fact_check</mat-icon>
       <div>
         <mat-card-title>Hardware preflight</mat-card-title>
         <mat-card-subtitle>Serial, BLE, schema, storage and clock checks.</mat-card-subtitle>
@@ -509,6 +513,15 @@
         <mat-spinner diameter="24"></mat-spinner>
         <span>Loading session history…</span>
       </div>
+      } @else if (sessionsError()) {
+      <div class="sessions-error-state" role="alert">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon>
+        <div class="sessions-error-copy">
+          <strong>Unable to load session history</strong>
+          <span>{{ sessionsError() }}</span>
+        </div>
+        <button mat-flat-button type="button" class="mat-tonal-button" (click)="loadSessions()">Retry</button>
+      </div>
       } @else if (filteredSessions().length > 0) {
       <div class="sessions-list-grid">
         <div class="session-log-row header">
@@ -523,7 +536,6 @@
 
         @for (group of groupedSessions(); track group.dateLabel) {
           <div class="session-date-group-header">
-            <mat-icon>calendar_today</mat-icon>
             <strong>{{ group.dateLabel }}</strong>
             <span class="group-count-badge">{{ group.items.length }} session{{ group.items.length === 1 ? '' : 's' }}</span>
           </div>

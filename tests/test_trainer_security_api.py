@@ -85,8 +85,53 @@ def test_cors_preflight_allows_operator_auth_header(tmp_path: Path):
         allowed_headers = response.headers.get("Access-Control-Allow-Headers", "")
         assert "X-RVT-Auth" in allowed_headers
         assert "Content-Type" in allowed_headers
+        assert "Authorization" not in allowed_headers
     finally:
         server.stop()
+
+
+def test_cors_preflight_allows_session_file_downloads_without_authorization(tmp_path: Path):
+    sessions = tmp_path / "sessions"
+    (sessions / "SESSION-01").mkdir(parents=True)
+    server = _ControlServer("127.0.0.1", 0, str(sessions), bind_mode="local", mock=True, cors_origin="http://allowed.com")
+    server.start()
+    base = f"http://127.0.0.1:{server.httpd.server_port}"
+    try:
+        response = _request_raw(base, "/api/sessions/SESSION-01/files/radar.csv", method="OPTIONS", headers={
+            "Origin": "http://allowed.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "X-RVT-Auth",
+        })
+        assert response.status == 204
+        allowed_headers = [h.strip() for h in (response.headers.get("Access-Control-Allow-Headers") or "").split(",")]
+        assert "X-RVT-Auth" in allowed_headers
+        assert "Authorization" not in allowed_headers
+    finally:
+        server.stop()
+
+
+def test_lan_non_loopback_peer_requires_pairing_token_for_discovery():
+    handler = object.__new__(_ControlHandler)
+    handler.command = "GET"
+    handler.path = "/api/server-info"
+    handler.headers = {}
+    handler.client_address = ("192.168.1.44", 54321)
+    responses = []
+    handler._send_json = lambda status, payload, **_kwargs: responses.append((status, payload))  # type: ignore[method-assign]
+    handler.server = SimpleNamespace(
+        sessions_root="unused",
+        bind_mode="lan",
+        operator_sessions={},
+        sse_tokens={},
+        auth_tokens={"lan-pair-token"},
+    )
+
+    assert handler._require_control_auth() is False
+    assert responses[-1][0] == 401
+    assert responses[-1][1]["error"]["code"] == "UNAUTHORIZED"
+
+    handler.headers = {"X-RVT-Auth": "lan-pair-token"}
+    assert handler._require_control_auth() is True
 
 
 def test_lan_sensitive_reads_require_token_and_public_shell_remains_available(tmp_path: Path):
@@ -276,10 +321,10 @@ def test_api_version_additive_product_and_schema_fields(tmp_path: Path):
     try:
         status, payload = _request(base, "/api/version")
         assert status == 200
-        assert payload["trainer"] == "16.9.0"
-        assert payload["dashboard"] == "16.9.0"
-        assert payload["product_version"] == "16.9.0"
-        assert payload["firmware_expected"] == "v16.9.0"
+        assert payload["trainer"] == "16.10.0"
+        assert payload["dashboard"] == "16.10.0"
+        assert payload["product_version"] == "16.10.0"
+        assert payload["firmware_expected"] == "v16.10.0"
         expected_schema_versions = {
             "control_api": "rvt-control-api-v12.0",
             "session_notes": "rvt-session-notes-v12.0",
@@ -379,7 +424,7 @@ def test_update_manifest_proxy_failure(tmp_path: Path):
     def side_effect(req, *args, **kwargs):
         url = req.full_url if hasattr(req, "full_url") else str(req)
         if "rvt-latest.json" in url:
-            raise urllib.error.URLError("Network error")
+            raise urllib.error.URLError("internal-proxy-secret.local:3128 connection refused")
         return original_urlopen(req, *args, **kwargs)
 
     try:
@@ -388,6 +433,8 @@ def test_update_manifest_proxy_failure(tmp_path: Path):
             assert status == 502
             assert data["ok"] is False
             assert "PROXY_ERROR" in data["error"]["code"]
+            assert "internal-proxy-secret" not in data["error"]["message"]
+            assert data["error"]["message"] == "Failed to fetch update manifest."
     finally:
         server.stop()
 
@@ -512,3 +559,66 @@ def test_native_pairing_qr_is_lan_gated(tmp_path: Path):
         assert payload["qr_target_url"].startswith("http")
     finally:
         lan_server.stop()
+
+
+def test_qr_cache_clears_when_pin_exchanged(tmp_path: Path):
+    from rvt_trainer.api import server as api_server
+
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    api_server._qr_png_bytes.cache_clear()
+    lan_server = _ControlServer("127.0.0.1", 0, str(sessions), bind_mode="lan", mock=True)
+    lan_server.start()
+    base = f"http://127.0.0.1:{lan_server.httpd.server_port}"
+    try:
+        status, info = _request(base, "/api/native-pairing-info?format=qr")
+        assert status == 200
+        assert info.get("qr_png_base64")
+        assert api_server._qr_png_bytes.cache_info().currsize > 0
+
+        pin = info["active_pin"]
+        ex_status, ex_body = _request(base, "/api/auth/exchange", method="POST", payload={"pin": pin})
+        assert ex_status == 200
+        assert ex_body["ok"] is True
+        assert api_server._qr_png_bytes.cache_info().currsize == 0
+    finally:
+        lan_server.stop()
+
+
+def test_self_signed_tls_key_permissions(tmp_path: Path, monkeypatch):
+    import os
+    import stat
+    import pytest
+    from rvt_trainer.api import server as api_server
+
+    pytest.importorskip("cryptography")
+    cert = tmp_path / "tls" / "cert.pem"
+    key = tmp_path / "tls" / "key.pem"
+    chmod_calls = []
+    real_chmod = os.chmod
+
+    def spy_chmod(path, mode, *args, **kwargs):
+        chmod_calls.append((Path(path), mode))
+        return real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", spy_chmod)
+    api_server._ensure_self_signed_cert(str(cert), str(key), "localhost")
+
+    assert cert.is_file()
+    assert key.is_file()
+    assert any(path == key and mode == 0o600 for path, mode in chmod_calls)
+    assert any(path == cert and mode == 0o644 for path, mode in chmod_calls)
+    if os.name != "nt":
+        assert stat.S_IMODE(key.stat().st_mode) == 0o600
+
+
+def test_http_log_message_strips_query_tokens():
+    from rvt_trainer.api import server as api_server
+
+    handler = object.__new__(_ControlHandler)
+    handler.log_message('"%s" %s %s', "GET /api/events/subscribe?token=secret-sse-123 HTTP/1.1", "200", "-")
+    assert len(api_server._TRAINER_LOG) > 0
+    last_line = api_server._TRAINER_LOG[-1]
+    assert last_line.endswith('[HTTP] "GET /api/events/subscribe HTTP/1.1" 200 -')
+    assert "secret-sse-123" not in last_line
+    assert "?token=" not in last_line

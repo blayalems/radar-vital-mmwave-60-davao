@@ -15,10 +15,10 @@
   --bn-h: 64px;
   --keyboard-h: 0px;
 
-  /* Shape scale - M3 Expressive */
-  --radius-lg: 28px;
-  --radius-md: 16px;
-  --radius-sm: 8px;
+  /* Shape scale - clinical density */
+  --radius-lg: var(--rv-r1, 12px);
+  --radius-md: var(--rv-r2, 8px);
+  --radius-sm: 6px;
   --radius-pill: 999px;
   --radius: var(--radius-md);
 
@@ -28,13 +28,13 @@
   --card-padding: 24px;
   --nav-item-padding: 12px 16px;
 
-  /* Glassmorphism & surface */
-  --surface-glass: rgba(255, 255, 255, 0.72);
-  --surface-glass-blur: 20px;
+  /* Solid surface chrome (no decorative blur glassmorphism) */
+  --surface-glass: var(--md-sys-color-surface-container-low);
+  --surface-glass-blur: 0px;
 
-  /* Easing */
-  --transition-expressive: all 0.25s cubic-bezier(0.2, 0, 0, 1);
-  --transition-standard: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Easing (<= 180ms ease-out) */
+  --transition-expressive: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
+  --transition-standard: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 
 /* ==========================================
@@ -86,7 +86,7 @@ html[data-theme="light"] {
   --brand-500: var(--md-sys-color-primary) !important;
   --brand-100: var(--md-sys-color-primary-container) !important;
 
-  --surface-glass: rgba(255, 255, 255, 0.72);
+  --surface-glass: var(--md-sys-color-surface-container-low);
 }
 
 /* DARK THEME */
@@ -120,7 +120,7 @@ html[data-theme="dark"] {
   --brand-500: var(--md-sys-color-primary) !important;
   --brand-100: var(--md-sys-color-primary-container) !important;
 
-  --surface-glass: rgba(12, 18, 32, 0.78);
+  --surface-glass: var(--md-sys-color-surface-container-low);
 }
 
 /* NIGHT RED THEME */
@@ -154,7 +154,7 @@ html[data-theme="night"] {
   --brand-500: var(--md-sys-color-primary) !important;
   --brand-100: var(--md-sys-color-primary-container) !important;
 
-  --surface-glass: rgba(15, 8, 8, 0.82);
+  --surface-glass: var(--md-sys-color-surface-container-low);
 }
 
 /* HIGH CONTRAST THEME */
@@ -215,6 +215,7 @@ body {
 /* Display / Headline values (telemetry readouts) */
 .k-val, .v.rr, .v, #kpiHr, #kpiRr {
   font-family: 'Inter', system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
   font-weight: 800 !important;
   letter-spacing: -0.03em !important;
   line-height: 1.1 !important;
@@ -240,18 +241,18 @@ body {
 }
 
 /* ==========================================
-   SHAPE & ELEVATION (EXPRESSIVE SCALE)
+   SHAPE & ELEVATION (CLINICAL SCALE)
    ========================================== */
 .card, .kpi, .sheet {
   border-radius: var(--radius-lg) !important;
   background: var(--md-sys-color-surface-container-low) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+  box-shadow: none !important;
   padding: var(--card-padding) !important;
   transition: var(--transition-expressive) !important;
 }
 .card:hover, .kpi:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+  box-shadow: none !important;
   border-color: var(--md-sys-color-outline) !important;
 }
 
@@ -276,14 +277,14 @@ body {
   background: var(--md-sys-color-warning-container, #ffe3b3) !important;
   color: var(--md-sys-color-on-warning-container, #2a1800) !important;
   display: flex !important;
-  font: 700 11.5px/1.3 "Figtree", system-ui, sans-serif !important;
+  font: 700 11.5px/1.3 var(--rvt-ui-font, "Inter", system-ui, sans-serif) !important;
   gap: 8px !important;
   letter-spacing: .02em !important;
   min-height: 0 !important;
   padding: 7px max(16px, var(--sar)) 7px max(16px, var(--sal)) !important;
 }
 #demoBanner {
-  box-shadow: 0 8px 24px rgba(15,23,42,.2) !important;
+  box-shadow: none !important;
   left: 0 !important;
   position: fixed !important;
   right: 0 !important;
@@ -294,19 +295,17 @@ body {
 html[data-sandbox="1"] body { padding-top: calc(44px + var(--sat)) !important; }
 html[data-sandbox="1"] #demoBanner { display: flex !important; }
 
-@supports (backdrop-filter: blur(1px)) {
-  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-    .topbar { background: var(--surface-glass) !important; backdrop-filter: blur(var(--surface-glass-blur)) saturate(180%) !important; }
-  }
-  .bottom-nav { background: var(--surface-glass) !important; backdrop-filter: blur(var(--surface-glass-blur)) saturate(180%) !important; }
-  dialog.sheet[open], .sheet.open { backdrop-filter: blur(var(--surface-glass-blur)) saturate(180%) !important; }
-}
+.topbar,
+.bottom-nav,
+dialog.sheet[open],
+.sheet.open,
 [data-low-end] .topbar,
 [data-low-end] .bottom-nav,
 [data-low-end] dialog.sheet,
 [data-low-end] .sheet.open {
   backdrop-filter: none !important;
-  background: var(--md-sys-color-surface-container) !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container-low) !important;
 }
 .topbar {
   min-height: var(--topbar-h) !important;

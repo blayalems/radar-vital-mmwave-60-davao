@@ -56,7 +56,7 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
               (touchend)="onTouchEnd($event)">
       </canvas>
       @if (isZoomed()) {
-        <div class="zoom-indicator-overlay" style="position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.7); color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; pointer-events: none; z-index: 10; font-family: monospace;">
+        <div class="zoom-indicator-overlay" style="position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.7); color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; pointer-events: none; z-index: 10; font-family: monospace; font-variant-numeric: tabular-nums;">
           Zoomed (showing {{ visiblePointsCount() }} / {{ totalPointsCount() }} samples)
         </div>
         <button mat-icon-button class="reset-zoom-btn" style="position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7); color: white; z-index: 10; width: 36px; height: 36px; line-height: 36px;" (click)="$event.stopPropagation(); resetZoom()" title="Reset zoom">
@@ -90,14 +90,14 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
       inset: 16px;
       display: grid;
       place-content: center;
-      justify-items: center;
+      justify-items: start;
       gap: 6px;
       padding: 18px;
       border: 1px dashed var(--md-sys-color-outline-variant, #cbd5e1);
-      border-radius: 14px;
+      border-radius: var(--rv-r1, 12px);
       color: var(--md-sys-color-on-surface-variant, #64748b);
       background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #ffffff) 90%, transparent);
-      text-align: center;
+      text-align: left;
       pointer-events: none;
     }
 
@@ -114,7 +114,7 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
     }
 
     .trend-sample-state span {
-      max-width: 32ch;
+      max-width: 65ch;
       font-size: 0.8rem;
       line-height: 1.4;
     }
@@ -362,6 +362,8 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
     const canvas = this.canvasRef.nativeElement;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
     const dpr = window.devicePixelRatio || 1;
 
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -377,6 +379,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
     const pad = 16;
     const innerW = w - pad * 2;
     const innerH = h - pad * 2;
+    if (innerW <= 0 || innerH <= 0) return;
     const rawData = this.data();
     const N = rawData.length;
 
@@ -400,6 +403,8 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
     const diff = Math.max(1, maxV - minV);
     const type = this.type();
 
+    const errorColor = this.canvasToken(canvas, '--md-sys-color-error', '#ba1a1a');
+
     // Render threshold breach warning bands
     if (type) {
       const thresholds = this.state.kpiThresholds();
@@ -409,7 +414,9 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
       const yLow = pad + innerH - ((lowLimit - minV) / diff) * innerH;
       const yHigh = pad + innerH - ((highLimit - minV) / diff) * innerH;
 
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.05)';
+      ctx.save();
+      ctx.fillStyle = errorColor;
+      ctx.globalAlpha = 0.06;
       if (yLow < pad + innerH) {
         ctx.fillRect(pad, yLow, innerW, (pad + innerH) - yLow);
       }
@@ -417,7 +424,8 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         ctx.fillRect(pad, pad, innerW, yHigh - pad);
       }
 
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+      ctx.strokeStyle = errorColor;
+      ctx.globalAlpha = 0.42;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
 
@@ -433,7 +441,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         ctx.lineTo(w - pad, yHigh);
         ctx.stroke();
       }
-      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Draw gridlines
@@ -459,8 +467,8 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
           gStart = Math.round(this.zoomStartFraction() * (ghostCountFull - 1));
           gEnd = Math.round(this.zoomEndFraction() * (ghostCountFull - 1));
           if (gEnd - gStart + 1 < 10) {
-            const diff = 10 - (gEnd - gStart + 1);
-            gStart = Math.max(0, gStart - Math.floor(diff / 2));
+            const gSpan = 10 - (gEnd - gStart + 1);
+            gStart = Math.max(0, gStart - Math.floor(gSpan / 2));
             gEnd = Math.min(ghostCountFull - 1, gStart + 9);
             gStart = Math.max(0, gEnd - 9);
           }
@@ -468,27 +476,40 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         const visibleGhost = ghostData.slice(gStart, gEnd + 1);
         const ghostCount = visibleGhost.length;
 
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        visibleGhost.forEach((val, idx) => {
-          const x = pad + (idx / (ghostCount - 1)) * innerW;
-          const y = pad + innerH - ((val - minV) / diff) * innerH;
-          if (idx === 0) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
-        });
-        ctx.stroke();
-        ctx.setLineDash([]);
+        if (ghostCount >= 2) {
+          const ghostColor = this.canvasToken(canvas, '--md-sys-color-outline', '#72777f');
+          ctx.save();
+          ctx.strokeStyle = ghostColor;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          let ghostSegmentOpen = false;
+          let ghostValidCount = 0;
+          visibleGhost.forEach((val, idx) => {
+            if (!Number.isFinite(val) || val <= 0) {
+              ghostSegmentOpen = false;
+              return;
+            }
+            const x = pad + (idx / (ghostCount - 1)) * innerW;
+            const y = pad + innerH - ((val - minV) / diff) * innerH;
+            if (!ghostSegmentOpen) {
+              ctx.moveTo(x, y);
+            } else {
+              ctx.lineTo(x, y);
+            }
+            ghostSegmentOpen = true;
+            ghostValidCount += 1;
+          });
+          if (ghostValidCount >= 2) ctx.stroke();
+          ctx.restore();
+        }
       }
     }
 
     if (count < 2) return;
 
-    ctx.strokeStyle = this.color();
+    ctx.strokeStyle = this.resolveCanvasColor(canvas, this.color());
     ctx.lineWidth = 3;
     ctx.beginPath();
     let segmentOpen = false;
@@ -520,7 +541,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         const relativePct = (annIdx - startIdx) / denom;
         const x = pad + relativePct * innerW;
 
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = errorColor;
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -529,7 +550,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = errorColor;
         ctx.font = '10px sans-serif';
         ctx.fillText(ann.label || '', x + 4, pad + 10);
       }
@@ -539,5 +560,11 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
   private canvasToken(canvas: HTMLCanvasElement, token: string, fallback: string): string {
     if (typeof getComputedStyle === 'undefined') return fallback;
     return getComputedStyle(canvas).getPropertyValue(token).trim() || fallback;
+  }
+
+  private resolveCanvasColor(canvas: HTMLCanvasElement, raw: string): string {
+    const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(raw.trim());
+    if (!match) return raw;
+    return this.canvasToken(canvas, match[1], match[2] || '#36618e');
   }
 }

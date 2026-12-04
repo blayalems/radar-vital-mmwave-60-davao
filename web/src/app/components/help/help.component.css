@@ -168,19 +168,47 @@
   border-top: 1px solid var(--md-sys-color-outline-variant, #f1f5f9);
 }
 
+.faq-body-text strong,
+.faq-body-text p,
+.recovery-actions-list p {
+  max-width: 65ch;
+}
+
+.selected-topic-spotlight {
+  border-radius: var(--rv-r1, 12px);
+  border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+  background: var(--md-sys-color-surface-container-lowest, #f8fafc);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.spotlight-title {
+  margin: 0;
+  padding: 12px 20px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface, #1e293b);
+}
+
+.spotlight-body {
+  border-top: 1px solid var(--md-sys-color-outline-variant, #f1f5f9);
+}
+
 .no-topics-state {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 40px;
-  gap: 12px;
-  color: var(--md-sys-color-outline, #94a3b8);
+  padding: 24px 20px;
+  gap: 10px;
+  text-align: left;
+  max-width: 65ch;
+  color: var(--md-sys-color-on-surface-variant, #475569);
 }
 
 /* Support recovery card */
 .recovery-card {
-  border-radius: 16px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   box-shadow: none !important;
   padding: 16px;
@@ -192,7 +220,7 @@
   align-items: center;
   background: var(--md-sys-color-surface-container-low) !important;
   border: 1px dashed var(--md-sys-color-outline-variant);
-  border-radius: 16px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   display: grid;
   gap: 12px;
@@ -218,9 +246,26 @@
 .wide-help-card {
   background: var(--md-sys-color-surface) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 16px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   padding: 16px;
+}
+
+.recovery-checklists-list {
+  display: grid;
+  gap: 12px;
+}
+
+.recovery-checklist-item + .recovery-checklist-item {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding-top: 12px;
+}
+
+.recovery-checklist-item h4 {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
 }
 
 .deep-reference-panels {
@@ -305,7 +350,7 @@
   height: 40px !important;
   font-size: 0.85rem !important;
   font-weight: 500 !important;
-  border-radius: 20px !important;
+  border-radius: 999px !important;
 }
 
 @media (max-width: 600px) {
@@ -362,7 +407,7 @@
 .advanced-note {
   align-items: flex-start;
   background: var(--md-sys-color-tertiary-container);
-  border-radius: 12px;
+  border-radius: var(--rv-r2, 8px);
   color: var(--md-sys-color-on-tertiary-container);
   display: flex;
   gap: 10px;
@@ -384,7 +429,7 @@
 .checklist-card {
   background: var(--md-sys-color-surface) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 16px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   min-width: 0;
   padding: 14px;
@@ -511,7 +556,7 @@
 .legal-card {
   background: var(--md-sys-color-surface) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 16px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   min-width: 0;
   padding: 14px;

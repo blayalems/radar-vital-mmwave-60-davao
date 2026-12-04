@@ -21,11 +21,13 @@ export const rvtAuthInterceptor: HttpInterceptorFn = (req, next) => {
   });
 
   if (token && isApi) {
-    req = req.clone({
-      setHeaders: {
-        'X-RVT-Auth': token
-      }
-    });
+    if (!req.headers.get('X-RVT-Auth')) {
+      req = req.clone({
+        setHeaders: {
+          'X-RVT-Auth': token
+        }
+      });
+    }
   } else if (!isApi && req.headers.has('X-RVT-Auth')) {
     req = req.clone({
       headers: req.headers.delete('X-RVT-Auth')

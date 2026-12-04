@@ -63,6 +63,7 @@ export class CommandPaletteComponent {
   private readonly dialogRef = inject(MatDialogRef<CommandPaletteComponent>);
   private readonly snackBar = inject(MatSnackBar);
   protected readonly pinning = inject(CommandPinningService);
+  private readonly pinnableCommandIds = new Set(this.pinning.allCommands.map(cmd => cmd.id));
 
   protected readonly query = signal('');
   protected readonly commands: PaletteCommand[] = [
@@ -285,7 +286,9 @@ export class CommandPaletteComponent {
           data: {
             title: 'Clear all snapshots?',
             message: 'This removes the pinned frames and their notes from this dashboard.',
-            confirmLabel: 'Clear snapshots'
+            confirmLabel: 'Clear snapshots',
+            color: 'warn',
+            destructive: true
           },
           restoreFocus: true
         }).afterClosed());
@@ -339,7 +342,7 @@ export class CommandPaletteComponent {
     {
       id: 'export-csv',
       label: 'Export session CSV',
-      description: 'Download the complete 207-column telemetry CSV',
+      description: 'Download the complete 222-column telemetry CSV',
       keywords: 'download csv data export telemetry columns',
       group: 'Export',
       icon: 'table_view',
@@ -347,9 +350,9 @@ export class CommandPaletteComponent {
     },
     {
       id: 'export-audit',
-      label: 'Export audit JSON',
-      description: 'Download the history of alerts as a JSON file',
-      keywords: 'download json audit export logs telemetry',
+      label: 'Export session summary or alert history JSON',
+      description: 'Download session summary JSON when online, or client alert history JSON',
+      keywords: 'download json audit summary alert history export logs telemetry',
       group: 'Export',
       icon: 'download',
       action: () => this.downloadAuditJsonCommand()
@@ -453,7 +456,8 @@ export class CommandPaletteComponent {
       data: {
         title: 'Stop monitoring session?',
         message: 'Stop telemetry capture and compile the recorded report.',
-        confirmLabel: 'Stop session'
+        confirmLabel: 'Stop session',
+        color: 'warn'
       },
       restoreFocus: true
     }).afterClosed());
@@ -507,7 +511,7 @@ export class CommandPaletteComponent {
     anchor.href = href;
     anchor.download = `rvt_payload_${Date.now()}.json`;
     anchor.click();
-    URL.revokeObjectURL(href);
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
 
   private async reconnectTrainer(): Promise<void> {
@@ -640,7 +644,7 @@ export class CommandPaletteComponent {
         anchor.href = href;
         anchor.download = `session_data_${sid}.csv`;
         anchor.click();
-        URL.revokeObjectURL(href);
+        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
         this.state.triggerHaptic('success');
       } catch (error: unknown) {
         this.snackBar.open('Failed to build client-side CSV in sandbox.', 'Dismiss', { duration: 3000 });
@@ -664,42 +668,38 @@ export class CommandPaletteComponent {
 
   private async downloadAuditJsonCommand(): Promise<void> {
     const sid = this.state.currentSessionId() || this.state.sessionItems()[0]?.session_id;
-    if (!sid) {
-      this.snackBar.open('No session is available for export.', 'Dismiss', { duration: 3000 });
-      return;
-    }
     const mode = this.state.ctlStatus()?.mode;
-    if (mode === 'sandbox') {
-      const alertHistory = this.state.alertHistory() || [];
-      const href = URL.createObjectURL(new Blob([JSON.stringify(alertHistory, null, 2)], { type: 'application/json' }));
-      const anchor = document.createElement('a');
-      anchor.href = href;
-      anchor.download = `session_audit_${sid}.json`;
-      anchor.click();
-      URL.revokeObjectURL(href);
-      this.state.triggerHaptic('success');
-    } else {
+    if (sid && mode !== 'sandbox') {
       try {
-        await this.api.download(
-          `/api/sessions/${encodeURIComponent(sid)}/files/audit.json`,
-          `session_audit_${sid}.json`
-        );
+        const summary = await this.api.request(`/api/sessions/${encodeURIComponent(sid)}/summary`);
+        this.triggerJsonDownload(summary, `session_summary_${sid}.json`);
         this.state.triggerHaptic('success');
-      } catch (error: unknown) {
-        const alertHistory = this.state.alertHistory() || [];
-        const href = URL.createObjectURL(new Blob([JSON.stringify(alertHistory, null, 2)], { type: 'application/json' }));
-        const anchor = document.createElement('a');
-        anchor.href = href;
-        anchor.download = `session_audit_${sid}.json`;
-        anchor.click();
-        URL.revokeObjectURL(href);
-        this.state.triggerHaptic('success');
+        return;
+      } catch (_) {
+        // Fall back to exporting client alert history cleanly labeled.
       }
     }
+    const alertHistory = this.state.alertHistory() || [];
+    this.triggerJsonDownload(alertHistory, `client_alert_history_${sid || 'local'}.json`);
+    this.state.triggerHaptic('success');
+  }
+
+  private triggerJsonDownload(payload: unknown, filename: string): void {
+    const href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = filename;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
+
+  protected canPin(cmdId: string): boolean {
+    return this.pinnableCommandIds.has(cmdId);
   }
 
   togglePin(event: Event, cmdId: string) {
     event.stopPropagation();
+    if (!this.canPin(cmdId)) return;
     this.pinning.togglePin(cmdId);
   }
 }

@@ -6,9 +6,14 @@
         <tr>
           <th scope="col">Sample</th>
           <th scope="col">Time</th>
-          <th scope="col">HR</th>
-          <th scope="col">RR</th>
-          <th scope="col">Distance</th>
+          @if (mode() === 'waves') {
+            <th scope="col">Breath phase</th>
+            <th scope="col">Heart phase</th>
+          } @else {
+            <th scope="col">HR</th>
+            <th scope="col">RR</th>
+            <th scope="col">Distance</th>
+          }
         </tr>
       </thead>
       <tbody>
@@ -16,14 +21,19 @@
           <tr>
             <th scope="row">{{ row.index + 1 }}</th>
             <td>{{ row.timestamp }}</td>
-            <td>{{ row.hr }}</td>
-            <td>{{ row.rr }}</td>
-            <td>{{ row.distance }}</td>
+            @if (mode() === 'waves') {
+              <td>{{ row.breathPhase }}</td>
+              <td>{{ row.heartPhase }}</td>
+            } @else {
+              <td>{{ row.hr }}</td>
+              <td>{{ row.rr }}</td>
+              <td>{{ row.distance }}</td>
+            }
           </tr>
         }
       </tbody>
     </table>
   } @else {
-    <p class="table-empty">No samples available for this chart yet.</p>
+    <p class="table-empty">{{ 'chart.noSamples' | translate:i18n.locale():i18n.revision() }}</p>
   }
 </div>

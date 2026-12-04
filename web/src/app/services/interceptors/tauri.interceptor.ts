@@ -30,9 +30,7 @@ interface NativeTrainerStatus {
 }
 
 function clearLocalCache(): void {
-  if (cachedBase && cachedBase === cachedLocalOrigin) {
-    cachedBase = null;
-  }
+  cachedBase = null;
   cachedLocalOrigin = null;
   lastPairedOrigin = null;
 }
@@ -79,7 +77,12 @@ async function resolveTauriApiBase(tauri: any): Promise<string> {
     return stored;
   }
 
-  if (cachedBase && cachedBase !== cachedLocalOrigin) return cachedBase;
+  if (cachedBase && cachedBase !== cachedLocalOrigin) {
+    // Drop a previously persisted non-loopback origin once storage is cleared
+    // or reset to loopback so native calls re-resolve the active local sidecar.
+    cachedBase = null;
+    lastPairedOrigin = null;
+  }
 
   const status = await (tauri.invoke as (cmd: string) => Promise<NativeTrainerStatus>)('native_trainer_status');
   const localOrigin = normalizeHttpOrigin(String(status?.origin || ''));
@@ -172,7 +175,7 @@ export const rvtTauriInterceptor: HttpInterceptorFn = (req, next) => {
     }
 
     return new HttpResponse({
-      body: resp.data,
+      body: formatTauriResponseBody(resp.data, req.responseType),
       status: resp.status,
       statusText: 'OK',
       url: req.url
@@ -181,3 +184,41 @@ export const rvtTauriInterceptor: HttpInterceptorFn = (req, next) => {
 
   return from(invokePromise);
 };
+
+function formatTauriResponseBody(
+  data: unknown,
+  responseType: 'arraybuffer' | 'blob' | 'json' | 'text'
+): unknown {
+  if (responseType === 'text') {
+    if (typeof data === 'string') return data;
+    if (data === null || data === undefined) return '';
+    return JSON.stringify(data);
+  }
+  if (responseType === 'blob') {
+    if (data instanceof Blob) return data;
+    const text = typeof data === 'string' ? data : JSON.stringify(data ?? null);
+    const contentType = typeof data === 'string' ? 'text/plain;charset=utf-8' : 'application/json';
+    return new Blob([text], { type: contentType });
+  }
+  if (responseType === 'arraybuffer') {
+    if (data instanceof ArrayBuffer) return data;
+    if (ArrayBuffer.isView(data)) {
+      const copy = new Uint8Array(data.byteLength);
+      copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      return copy.buffer;
+    }
+    const text = typeof data === 'string' ? data : JSON.stringify(data ?? null);
+    if (typeof TextEncoder !== 'undefined') {
+      const encoded = new TextEncoder().encode(text);
+      const copy = new Uint8Array(encoded.length);
+      copy.set(encoded);
+      return copy.buffer;
+    }
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      bytes[i] = text.charCodeAt(i) & 0xff;
+    }
+    return bytes.buffer;
+  }
+  return data;
+}

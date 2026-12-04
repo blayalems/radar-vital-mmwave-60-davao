@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TelemetryService } from './telemetry.service';
 import { StateService } from './state.service';
@@ -49,6 +49,7 @@ describe('TelemetryService', () => {
   let mockAudio: Partial<AudioService>;
   let mockApi: Partial<ApiService>;
   let mockAuth: Pick<AuthService, 'isLocked' | 'lock'>;
+  let authLockedSignal: WritableSignal<boolean>;
   let originalEventSource: any;
 
   beforeEach(() => {
@@ -77,8 +78,9 @@ describe('TelemetryService', () => {
       hasPairToken: vi.fn().mockReturnValue(false),
       pairToken: vi.fn().mockReturnValue('')
     };
+    authLockedSignal = signal(false);
     mockAuth = {
-      isLocked: signal(false),
+      isLocked: authLockedSignal,
       lock: vi.fn()
     };
 
@@ -385,6 +387,148 @@ describe('TelemetryService', () => {
 
     const removedEvents = removeSpy.mock.calls.map(call => call[0]);
     expect(removedEvents).toEqual(expect.arrayContaining(['offline', 'online', 'rvt-operator-authenticated']));
+  });
+
+  it('deduplicates unlock reconnects when isLocked transitions alongside rvt-operator-authenticated', async () => {
+    authLockedSignal.set(true);
+    service = TestBed.inject(TelemetryService);
+    await settle();
+    (mockApi.detectControlMode as ReturnType<typeof vi.fn>).mockClear();
+    mockEventSourceInstances = [];
+
+    authLockedSignal.set(false);
+    window.dispatchEvent(new CustomEvent('rvt-operator-authenticated'));
+    TestBed.tick();
+    await settle();
+
+    expect(mockApi.detectControlMode).not.toHaveBeenCalled();
+    expect(mockEventSourceInstances).toHaveLength(1);
+  });
+
+  it('derives idle and starting states cleanly from HTTP 200 live_dashboard payloads', async () => {
+    service = TestBed.inject(TelemetryService);
+    const state = TestBed.inject(StateService);
+    await settle();
+    service.stop();
+    (service as any).running = true;
+
+    (mockApi.request as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      meta: { active: true, status: 'starting', session_id: 'live-starting-1' },
+      radar: { rows: 0 }
+    });
+    await (service as any).poll();
+    expect(state.sessionActive()).toBe(true);
+    expect(state.currentSessionId()).toBe('live-starting-1');
+    expect(state.ctlStatus()?.['last_poll_reason']).toBe('No active telemetry payload yet');
+
+    (mockApi.request as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      meta: { active: false, status: 'waiting', note: 'No active telemetry session.' },
+      radar: { rows: 0 }
+    });
+    await (service as any).poll();
+    expect(state.sessionActive()).toBe(false);
+    expect(state.currentSessionId()).toBeNull();
+    expect(state.ctlStatus()?.['last_stop_reason']).toBe('No active telemetry session.');
+  });
+
+  it('wakes polling immediately when unpaused instead of waiting liveBufferSeconds', async () => {
+    vi.useFakeTimers();
+    try {
+      service = TestBed.inject(TelemetryService);
+      const state = TestBed.inject(StateService);
+      await vi.advanceTimersByTimeAsync(0);
+      service.stop();
+      (service as any).running = true;
+      state.liveBufferSeconds.set(120);
+      state.paused.set(true);
+      (mockApi.request as ReturnType<typeof vi.fn>).mockResolvedValue({
+        meta: { active: false, status: 'waiting', note: 'No active telemetry session.' },
+        radar: { rows: 0 }
+      });
+      (mockApi.request as ReturnType<typeof vi.fn>).mockClear();
+
+      await (service as any).poll();
+      expect(mockApi.request).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(mockApi.request).not.toHaveBeenCalled();
+
+      state.paused.set(false);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(mockApi.request).toHaveBeenCalledTimes(1);
+    } finally {
+      service?.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('hydrates the initial snapshot when SSE opens before the initial poll runs', async () => {
+    vi.useFakeTimers();
+    try {
+      authLockedSignal.set(true);
+      service = TestBed.inject(TelemetryService);
+      const state = TestBed.inject(StateService);
+      TestBed.tick();
+      sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'operator-token');
+      (mockApi.request as ReturnType<typeof vi.fn>).mockImplementation(async (path: string) => {
+        if (path === '/api/auth/sse-token') {
+          return { sse_token: 'sse-open-hydrate-1' };
+        }
+        if (path.startsWith('/api/session/current/live_dashboard.json')) {
+          return {
+            meta: { status: 'idle', active: false, session_id: null },
+            radar: {},
+            ble: {}
+          };
+        }
+        return undefined;
+      });
+
+      authLockedSignal.set(false);
+      TestBed.tick();
+      for (let i = 0; i < 8; i++) {
+        await Promise.resolve();
+      }
+
+      const source = mockEventSourceInstances.at(-1)!;
+      expect(source).toBeTruthy();
+      expect(state.lastPayload()).toBeNull();
+
+      source.onopen?.(new Event('open'));
+      for (let i = 0; i < 8; i++) {
+        await Promise.resolve();
+      }
+      await vi.advanceTimersByTimeAsync(0);
+
+      const dashboardCalls = (mockApi.request as ReturnType<typeof vi.fn>).mock.calls
+        .filter((call) => String(call[0]).startsWith('/api/session/current/live_dashboard.json'));
+      expect(dashboardCalls).toHaveLength(1);
+      expect(state.lastPayload()?.meta?.status).toBe('idle');
+    } finally {
+      service?.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores NO_ACTIVE_SESSION 404 during SSE-open initial hydration without alerting or auto-demo', async () => {
+    service = TestBed.inject(TelemetryService);
+    const state = TestBed.inject(StateService);
+    TestBed.inject(SourceModeService).setAutoDemoOnDisconnect(true);
+    await settle();
+    service.stop();
+    (service as any).running = true;
+    state.lastPayload.set(null);
+
+    (mockApi.request as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new ApiRequestError('NO_ACTIVE_SESSION: no active session', 404, 'NO_ACTIVE_SESSION')
+    );
+
+    await (service as any).hydrateInitialPayload();
+
+    expect(state.lastPayload()).toBeNull();
+    expect(state.alertHistory()).toEqual([]);
+    expect(state.autoDemoActive()).toBe(false);
   });
 });
 

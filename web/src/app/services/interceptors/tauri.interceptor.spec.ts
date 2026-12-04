@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
-import { OPERATOR_TOKEN_KEY } from '../rvt-storage-keys';
+import { API_BASE_KEY, OPERATOR_TOKEN_KEY } from '../rvt-storage-keys';
 import { rvtAuthInterceptor } from './auth.interceptor';
 import { rvtTauriInterceptor } from './tauri.interceptor';
 
@@ -137,5 +137,74 @@ describe('rvtTauriInterceptor', () => {
     await expect(pending).resolves.toEqual({ ok: true });
     expect(invoke).not.toHaveBeenCalled();
     httpMock.verify();
+  });
+
+  it('clears cached non-loopback origin when explicit storage is cleared', async () => {
+    const invoke = vi.fn((command: string, args?: Record<string, unknown>) => {
+      if (command === 'native_trainer_status') {
+        return Promise.resolve({ running: true, ready: true, origin: 'http://127.0.0.1:49333' });
+      }
+      if (command === 'native_set_paired_origin') {
+        return Promise.resolve(undefined);
+      }
+      if (command === 'native_http_request') {
+        return Promise.resolve({ status: 200, data: { origin: (args as any)?.request?.origin } });
+      }
+      return Promise.reject(new Error(`unexpected command ${command}`));
+    });
+    (window as Window & { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([rvtAuthInterceptor, rvtTauriInterceptor])),
+        provideHttpClientTesting()
+      ]
+    });
+    const http = TestBed.inject(HttpClient);
+
+    localStorage.setItem(API_BASE_KEY, 'https://192.168.1.99:8765');
+    await expect(firstValueFrom(http.get('/api/status'))).resolves.toEqual({
+      origin: 'https://192.168.1.99:8765'
+    });
+
+    localStorage.removeItem(API_BASE_KEY);
+    await expect(firstValueFrom(http.get('/api/status'))).resolves.toEqual({
+      origin: 'http://127.0.0.1:49333'
+    });
+    expect(invoke).toHaveBeenCalledWith('native_set_paired_origin', { origin: 'http://127.0.0.1:49333' });
+  });
+
+  it('honors text, blob, and arraybuffer responseType options', async () => {
+    const invoke = vi.fn((command: string) => {
+      if (command === 'native_trainer_status') {
+        return Promise.resolve({ running: true, ready: true, origin: 'http://127.0.0.1:49334' });
+      }
+      if (command === 'native_set_paired_origin') {
+        return Promise.resolve(undefined);
+      }
+      if (command === 'native_http_request') {
+        return Promise.resolve({ status: 200, data: { hello: 'world' } });
+      }
+      return Promise.reject(new Error(`unexpected command ${command}`));
+    });
+    (window as Window & { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([rvtAuthInterceptor, rvtTauriInterceptor])),
+        provideHttpClientTesting()
+      ]
+    });
+    const http = TestBed.inject(HttpClient);
+
+    const textResp = await firstValueFrom(http.get('/api/status', { responseType: 'text' }));
+    expect(textResp).toBe('{"hello":"world"}');
+
+    const blobResp = await firstValueFrom(http.get('/api/status', { responseType: 'blob' }));
+    expect(blobResp).toBeInstanceOf(Blob);
+
+    const bufResp = await firstValueFrom(http.get('/api/status', { responseType: 'arraybuffer' }));
+    expect(bufResp).toBeInstanceOf(ArrayBuffer);
+    expect(new TextDecoder().decode(new Uint8Array(bufResp))).toBe('{"hello":"world"}');
   });
 });

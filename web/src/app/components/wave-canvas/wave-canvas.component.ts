@@ -29,19 +29,19 @@ import { ChartRenderSchedulerService } from '../../services/chart-render-schedul
       inset: 12px;
       display: grid;
       place-content: center;
-      justify-items: center;
+      justify-items: start;
       gap: 4px;
-      padding: 12px;
+      padding: 12px 16px;
       border: 1px dashed var(--md-sys-color-outline-variant, #cbd5e1);
-      border-radius: 12px;
+      border-radius: var(--rv-r2, 8px);
       color: var(--md-sys-color-on-surface-variant, #64748b);
       background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #ffffff) 88%, transparent);
-      text-align: center;
+      text-align: left;
       pointer-events: none;
     }
     .wave-empty-state mat-icon { width: 24px; height: 24px; font-size: 24px; color: var(--md-sys-color-primary, #36618e); }
     .wave-empty-state strong { font-size: 0.88rem; color: var(--md-sys-color-on-surface, #16212e); }
-    .wave-empty-state span { font-size: 0.76rem; line-height: 1.35; max-width: 32ch; }
+    .wave-empty-state span { font-size: 0.76rem; line-height: 1.4; max-width: 65ch; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -50,11 +50,11 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
 
   // Inputs
   data = input<number[]>([]);
-  color = input<string>('rgba(97, 105, 198, 0.95)');
+  color = input<string>('var(--rv-rr, #0e7c72)');
   chartKey = input<string>('');
   ariaLabel = input<string>('');
   annotations = input<ChartAnnotation[]>([]);
-  protected readonly hasSamples = computed(() => this.data().length >= 2);
+  protected readonly hasSamples = computed(() => this.data().filter(Number.isFinite).length >= 2);
   protected readonly accessibleLabel = computed(() => {
     const base = this.ariaLabel().trim();
     if (this.hasSamples()) return base;
@@ -108,6 +108,8 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
     const canvas = this.canvasRef.nativeElement;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
     const dpr = window.devicePixelRatio || 1;
 
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -120,24 +122,31 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    const points = this.data();
-    if (points.length < 2) return;
-
-    ctx.strokeStyle = this.color();
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-
     const pad = 8;
     const innerW = w - pad * 2;
     const innerH = h - pad * 2;
-    const count = points.length;
+    if (innerW <= 0 || innerH <= 0) return;
 
+    const points = this.data();
+    if (points.length < 2) return;
+
+    ctx.strokeStyle = this.resolveColor(this.color());
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    const count = points.length;
+    let inSegment = false;
     points.forEach((val, idx) => {
+      if (!Number.isFinite(val)) {
+        inSegment = false;
+        return;
+      }
       const x = pad + (idx / (count - 1)) * innerW;
       const y = pad + innerH / 2 - (val / 1.5) * (innerH / 2);
 
-      if (idx === 0) {
+      if (!inSegment) {
         ctx.moveTo(x, y);
+        inSegment = true;
       } else {
         ctx.lineTo(x, y);
       }
@@ -145,10 +154,11 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
     ctx.stroke();
 
     // Render annotations
+    const annotationColor = this.resolveColor('var(--md-sys-color-error, #ba1a1a)');
     const anns = this.annotations();
     anns.forEach(ann => {
       const x = pad + ann.xPct * innerW;
-      ctx.strokeStyle = '#ef4444';
+      ctx.strokeStyle = annotationColor;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -157,9 +167,16 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = '#ef4444';
+      ctx.fillStyle = annotationColor;
       ctx.font = '10px sans-serif';
       ctx.fillText(ann.label || '', x + 4, pad + 10);
     });
+  }
+
+  private resolveColor(raw: string): string {
+    const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(raw.trim());
+    if (!match) return raw;
+    const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim();
+    return resolved || match[2] || '#0e7c72';
   }
 }

@@ -69,7 +69,7 @@ def test_protocol_schedule_and_no_subject_attempt_contract(study_server: _Contro
     status, objectives_payload = _request(study_server, "GET", "/api/study/objectives")
     assert status == 200
     assert objectives_payload["schema_version"] == "rvt-study-objectives-v16.6.5"
-    assert objectives_payload["product_version"] == "16.9.0"
+    assert objectives_payload["product_version"] == "16.10.0"
     assert len(objectives_payload["thesis_objectives"]) == 4
     assert [item["phase"] for item in objectives_payload["thesis_objectives"]] == ["design", "build", "integrate", "test"]
     assert len(objectives_payload["objectives"]) == 4
@@ -248,7 +248,7 @@ def test_reference_adjudication_analysis_and_objective_report_contract(
     assert status == 200
     assert response["objective_id"] == "objective_1_rr"
     assert response["status"] == "inconclusive"
-    assert response["provenance"]["product_version"] == "16.9.0"
+    assert response["provenance"]["product_version"] == "16.10.0"
 
     status, tex_export = _request(
         study_server,
@@ -506,3 +506,52 @@ def test_analysis_worker_honors_owning_module_patches_when_monolith_loaded(
     assert persisted["error"] == "RuntimeError: owning-module worker patch invoked"
     assert patched_semaphore.acquire(blocking=False) is True
     patched_semaphore.release()
+
+
+def test_temperature_reference_rejects_cardboard_session_even_if_client_spoofs_none(
+    study_server: _ControlServer,
+    tmp_path: Path,
+):
+    sessions_root = Path(study_server.sessions_root)
+    cardboard_manifest = sessions_root / "s_cb_manifest"
+    cardboard_manifest.mkdir()
+    (cardboard_manifest / "session_manifest.json").write_text(
+        json.dumps({"barrier_type": "cardboard", "condition_id": "d060_cardboard"}),
+        encoding="utf-8",
+    )
+
+    cardboard_condition_only = sessions_root / "s_cb_cond"
+    cardboard_condition_only.mkdir()
+    (cardboard_condition_only / "session_summary.json").write_text(
+        json.dumps({"condition_id": "d100_cardboard"}),
+        encoding="utf-8",
+    )
+
+    for sid, body in (
+        ("s_cb_manifest", {"kind": "temperature", "value": 36.5, "barrier_type": "none"}),
+        ("s_cb_cond", {"kind": "temperature", "value": 36.5}),
+    ):
+        status, resp = _request(
+            study_server,
+            "POST",
+            f"/api/sessions/{sid}/references",
+            body,
+        )
+        assert status == 400
+        assert resp["error"]["code"] == "INVALID_REFERENCE_EVIDENCE"
+        assert "unobstructed trials" in resp["error"]["message"]
+
+    allowed_session = sessions_root / "s_none_ok"
+    allowed_session.mkdir()
+    (allowed_session / "session_manifest.json").write_text(
+        json.dumps({"barrier_type": "none", "condition_id": "d060_none"}),
+        encoding="utf-8",
+    )
+    status, resp = _request(
+        study_server,
+        "POST",
+        "/api/sessions/s_none_ok/references",
+        {"kind": "temperature", "value": 36.5},
+    )
+    assert status == 201
+    assert len(resp["references"]) == 1

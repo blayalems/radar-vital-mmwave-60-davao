@@ -141,26 +141,24 @@ mat-icon {
 }
 
 .rvt-modal-blur-backdrop.cdk-overlay-backdrop-showing,
-.cdk-overlay-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-transparent-backdrop) {
-  background: color-mix(in srgb, var(--md-sys-color-surface, #0f1318) 58%, transparent);
-  backdrop-filter: blur(14px) saturate(0.86);
-  -webkit-backdrop-filter: blur(14px) saturate(0.86);
+.cdk-overlay-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-transparent-backdrop):not(.rvt-palette-backdrop) {
+  background: color-mix(in srgb, var(--md-sys-color-surface, #0f1318) 74%, transparent);
+  backdrop-filter: none;
 }
 
 html[data-theme='hc'] .rvt-modal-blur-backdrop.cdk-overlay-backdrop-showing,
-html[data-theme='hc'] .cdk-overlay-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-transparent-backdrop) {
-  background: rgba(0, 0, 0, 0.82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+html[data-theme='hc'] .cdk-overlay-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-transparent-backdrop):not(.rvt-palette-backdrop) {
+  background: rgba(0, 0, 0, 0.86);
+  backdrop-filter: none;
 }
 
 .m3-dialog-panel .mat-mdc-dialog-surface {
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-extra-large, 28px);
-  box-shadow: 0 24px 48px -8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 36%, transparent);
+  border-radius: var(--rv-r1, 12px);
+  box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
 }
 
-.m3-dialog-panel :is(button, [href], input, select, textarea, [tabindex]):focus-visible {
+.m3-dialog-panel :is(button, [href], input:not(.mat-mdc-input-element), select, textarea:not(.mat-mdc-input-element), [tabindex]):focus-visible {
   outline: 3px solid color-mix(in srgb, var(--md-sys-color-primary, #36618e) 74%, white);
   outline-offset: 3px;
 }
@@ -168,9 +166,7 @@ html[data-theme='hc'] .cdk-overlay-backdrop.cdk-overlay-backdrop-showing:not(.cd
 .rvt-onboarding-panel .mat-mdc-dialog-surface {
   overflow: hidden;
   padding: 16px;
-  background:
-    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--md-sys-color-primary, #0061a4) 8%, transparent), transparent 34%),
-    var(--md-sys-color-surface-container-lowest, #ffffff);
+  background: var(--md-sys-color-surface-container-lowest, #ffffff);
 }
 
 /* Keep legacy Home styling from hiding or over-partitioning Angular content. */
@@ -661,38 +657,36 @@ html[data-theme='hc'] app-kpi-zoom-dialog .thresholds-info-box {
    ========================================================================== */
 
 :root {
-  /* Emphasized Motion Curves */
+  /* Clinical Motion Curves (<= 180ms ease-out, zero overshoot spring) */
   --ease-emphasized: var(--md-sys-motion-easing-emphasized);
   --dur-emphasized: var(--md-sys-motion-duration-long2);
 
-  /* Motion scale tokens - M3 Expressive (M2) */
   --md-sys-motion-duration-short1: 50ms;
   --md-sys-motion-duration-short2: 100ms;
-  --md-sys-motion-duration-medium1: 200ms;
-  --md-sys-motion-duration-medium2: 250ms;
-  --md-sys-motion-duration-long1: 300ms;
-  --md-sys-motion-duration-long2: 350ms;
-  --md-sys-motion-duration-extra-long1: 400ms;
-  --md-sys-motion-duration-extra-long2: 500ms;
+  --md-sys-motion-duration-medium1: 140ms;
+  --md-sys-motion-duration-medium2: 160ms;
+  --md-sys-motion-duration-long1: 180ms;
+  --md-sys-motion-duration-long2: 180ms;
+  --md-sys-motion-duration-extra-long1: 180ms;
+  --md-sys-motion-duration-extra-long2: 180ms;
 
   --md-sys-motion-easing-linear: cubic-bezier(0, 0, 1, 1);
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-decelerated: cubic-bezier(0, 0, 0, 1);
   --md-sys-motion-easing-accelerated: cubic-bezier(0.3, 0, 1, 1);
-  --md-sys-motion-easing-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --md-sys-motion-easing-spring: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Spring physics animations (M1) */
-  --ease-spring: var(--md-sys-motion-easing-spring);
-  --dur-spring: var(--md-sys-motion-duration-extra-long2);
+  --ease-spring: var(--md-sys-motion-easing-standard);
+  --dur-spring: var(--md-sys-motion-duration-medium2);
 
-  /* Typography Systems (Expressive) */
-  --md-sys-typescale-display-large-font-family: 'Figtree', 'Inter', 'Roboto', sans-serif;
+  /* Typography Systems */
+  --md-sys-typescale-display-large-font-family: 'Inter', 'Figtree', 'Roboto', sans-serif;
   --md-sys-typescale-display-large-font-size: 3.25rem;
   --md-sys-typescale-display-large-font-weight: 700;
   --md-sys-typescale-display-large-line-height: 3.75rem;
 
-  --md-sys-typescale-title-large-font-family: 'Figtree', 'Inter', 'Roboto', sans-serif;
+  --md-sys-typescale-title-large-font-family: 'Inter', 'Figtree', 'Roboto', sans-serif;
   --md-sys-typescale-title-large-font-size: 1.35rem;
   --md-sys-typescale-title-large-font-weight: 600;
   --md-sys-typescale-title-large-line-height: 1.75rem;
@@ -735,14 +729,14 @@ html[data-theme='hc'] app-kpi-zoom-dialog .thresholds-info-box {
 .m3-card-elevated {
   background-color: var(--md-sys-color-surface-container-low) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
 }
 .m3-card-elevated:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
-  background-color: var(--md-sys-color-surface-container-high) !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+  background-color: var(--md-sys-color-surface-container) !important;
 }
 
-/* Emphasized Layout Transitions */
+/* Crisp Clinical Layout Transitions */
 .rail,
 .main-content-scroll,
 .bottom-nav,
@@ -752,10 +746,9 @@ html[data-theme='hc'] app-kpi-zoom-dialog .thresholds-info-box {
 .home-stat-card,
 .scope-metric,
 .mat-navigation-tab-pill {
-  transition: background-color var(--dur-emphasized) var(--ease-emphasized),
-    border-color var(--dur-emphasized) var(--ease-emphasized),
-    transform var(--dur-emphasized) var(--ease-emphasized),
-    opacity var(--dur-emphasized) var(--ease-emphasized) !important;
+  transition: background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    opacity 150ms ease-out !important;
 }
 
 /* Typography Mappings to Headings and Metrics */
@@ -1059,19 +1052,19 @@ app-live .live-tabs-group .mat-mdc-tab .mat-mdc-tab-ripple {
 
 /* Material 3 Tonal Button implementation mapping */
 .mat-mdc-flat-button.mat-tonal-button {
-  background-color: var(--md-sys-color-secondary-container, #e8def8) !important;
-  color: var(--md-sys-color-on-secondary-container, #1d192b) !important;
+  background-color: var(--md-sys-color-secondary-container, #e3edf8) !important;
+  color: var(--md-sys-color-on-secondary-container, #16212e) !important;
   font-family: inherit;
   border-radius: 100px;
 }
 
 .mat-mdc-flat-button.mat-tonal-button:not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e8def8) 92%, var(--md-sys-color-on-secondary-container, #1d192b)) !important;
+  background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e3edf8) 92%, var(--md-sys-color-on-secondary-container, #16212e)) !important;
 }
 
 .mat-mdc-flat-button.mat-tonal-button:not(:disabled):focus-visible {
-  background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e8def8) 88%, var(--md-sys-color-on-secondary-container, #1d192b)) !important;
-  outline: 2px solid var(--md-sys-color-primary, #6750a4) !important;
+  background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e3edf8) 88%, var(--md-sys-color-on-secondary-container, #16212e)) !important;
+  outline: 2px solid var(--md-sys-color-primary, #36618e) !important;
 }
 
 app-live .kpi-metric-card:focus-visible {
@@ -1080,21 +1073,21 @@ app-live .kpi-metric-card:focus-visible {
 }
 
 .mat-mdc-flat-button.mat-tonal-button[color="warn"] {
-  background-color: var(--md-sys-color-error-container, #f9dedc) !important;
-  color: var(--md-sys-color-on-error-container, #410e0b) !important;
+  background-color: var(--md-sys-color-error-container, #ffdad6) !important;
+  color: var(--md-sys-color-on-error-container, #410002) !important;
 }
 
 .mat-mdc-flat-button.mat-tonal-button[color="warn"]:not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-error-container, #f9dedc) 92%, var(--md-sys-color-on-error-container, #410e0b)) !important;
+  background-color: color-mix(in srgb, var(--md-sys-color-error-container, #ffdad6) 92%, var(--md-sys-color-on-error-container, #410002)) !important;
 }
 
 .mat-mdc-flat-button.mat-tonal-button[color="primary"] {
-  background-color: var(--md-sys-color-primary-container, #eaddff) !important;
-  color: var(--md-sys-color-on-primary-container, #21005d) !important;
+  background-color: var(--md-sys-color-primary-container, #d3e4ff) !important;
+  color: var(--md-sys-color-on-primary-container, #0c2d4d) !important;
 }
 
 .mat-mdc-flat-button.mat-tonal-button[color="primary"]:not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-primary-container, #eaddff) 92%, var(--md-sys-color-on-primary-container, #21005d)) !important;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary-container, #d3e4ff) 92%, var(--md-sys-color-on-primary-container, #0c2d4d)) !important;
 }
 
 html[data-sandbox="1"] body {
@@ -1271,7 +1264,7 @@ body[data-rail-collapsed="1"] .rail .brand-ring.r2 {
 html[data-palette] body .mat-mdc-card {
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   color: var(--md-sys-color-on-surface) !important;
 }
@@ -1329,12 +1322,13 @@ html[data-palette] body app-topbar .topbar-actions .tb-more mat-icon {
   }
 }
 
-/* ---- v17 eyebrow: muted uppercase, never the primary/brand blue. */
+/* ---- v17 eyebrow: sentence-case muted section crumb, never uppercase tracking. */
 html[data-palette] body app-topbar .crumb-eyebrow {
   color: var(--md-sys-color-on-surface-variant) !important;
-  font-size: 11px !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.14em !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
 }
 html[data-palette][data-theme='hc'] body app-topbar .crumb-eyebrow {
   color: #fff !important;
@@ -1373,7 +1367,7 @@ html[data-palette] body[data-view='home'] app-home .home-stat-card {
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   background-image: none !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   gap: 14px !important;
   min-height: 0 !important;
@@ -1391,6 +1385,7 @@ html[data-palette] body[data-view='home'] app-home .home-stat-line {
   font-size: 20px !important;
   font-weight: 800 !important;
   letter-spacing: -0.4px !important;
+  font-variant-numeric: tabular-nums;
 }
 html[data-palette] body[data-view='home'] app-home .home-stat-line strong {
   letter-spacing: -0.4px !important;
@@ -1406,7 +1401,7 @@ html[data-palette] body[data-view='home'] app-home .home-stat-sub {
   letter-spacing: 0 !important;
 }
 html[data-palette] body[data-view='home'] app-home .home-stat-ic {
-  border-radius: 16px !important;
+  border-radius: var(--rv-r2, 8px) !important;
   width: 50px !important;
   height: 50px !important;
   flex: 0 0 50px !important;
@@ -1441,19 +1436,23 @@ html[data-palette] body app-home .field-label {
 /* ---- v17 inputs: 42px filled fields on --srf with a 1px outline and 12px
    radius (`inp` spec in the standalone prototype). Material's notched
    outline is hidden and the wrapper carries the border instead. */
-html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper {
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper.mdc-text-field--no-label {
   background: var(--md-sys-color-surface, #f4f8fd) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
-  border-radius: 12px !important;
-  transition: border-color 0.2s;
+  border-radius: var(--rv-r2, 8px) !important;
+  transition: border-color 150ms ease-out;
 }
-html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline.mat-focused .mat-mdc-text-field-wrapper {
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline.mat-focused .mat-mdc-text-field-wrapper.mdc-text-field--no-label {
   border-color: var(--md-sys-color-primary) !important;
 }
-html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-notched-outline__leading,
-html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-notched-outline__notch,
-html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-notched-outline__trailing {
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-text-field--no-label .mdc-notched-outline__leading,
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-text-field--no-label .mdc-notched-outline__notch,
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mdc-text-field--no-label .mdc-notched-outline__trailing {
   border: none !important;
+}
+html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper:not(.mdc-text-field--no-label) {
+  background: var(--md-sys-color-surface, #f4f8fd);
+  border-radius: var(--rv-r2, 8px);
 }
 html[data-palette] body app-home .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper {
   height: 42px;
@@ -1478,7 +1477,7 @@ html[data-palette] body .mat-mdc-card .mat-mdc-card-header {
 html[data-palette] body .mat-mdc-card [mat-card-avatar] {
   width: 38px !important;
   height: 38px !important;
-  border-radius: 12px !important;
+  border-radius: var(--rv-r2, 8px) !important;
   background: var(--md-sys-color-surface-container-high, #e3edf8) !important;
   color: var(--md-sys-color-primary) !important;
   display: grid !important;
@@ -1566,6 +1565,23 @@ html[data-palette] body #demoBanner .demo-banner-action .material-symbols-rounde
 }
 
 @media (max-width: 760px) {
+  html[data-palette] body #demoBanner {
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    text-align: left;
+  }
+
+  html[data-palette] body #demoBanner > .material-symbols-rounded {
+    flex: 0 0 auto;
+    margin-top: 1px;
+  }
+
+  html[data-palette] body #demoBanner .demo-banner-text {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
   html[data-palette] body #demoBanner .demo-banner-action {
     min-height: 44px !important;
   }
@@ -1610,7 +1626,7 @@ html[data-palette] body app-live .zen-vital-card,
 html[data-palette] body app-live .hero-card {
   border-left: none !important;
   border: none !important;
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
 }
 
@@ -1812,4 +1828,53 @@ html[data-palette] body app-home .session-micro-sparkline {
   height: 24px !important;
   max-height: 24px !important;
   display: block;
+}
+
+/* ==========================================================================
+   PR #171 Clinical Workspace Discipline (Typography, Motion, Measure)
+   ========================================================================== */
+
+:is(
+  .k-val,
+  .m-v,
+  .kpi-value,
+  .metric-val,
+  .metric-value,
+  .readout,
+  .timer,
+  .elapsed,
+  .ses-timer,
+  .scope-metric strong,
+  .hero-metric strong,
+  .home-stat-line,
+  .sess-table td,
+  td.num,
+  th.num,
+  time,
+  .tabular-nums,
+  [data-tabular]
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(
+  .rv-prose,
+  .help-article p,
+  .help-body p,
+  .ready-sub,
+  .setup-help
+) {
+  max-width: 65ch;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

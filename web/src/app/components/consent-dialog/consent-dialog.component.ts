@@ -22,13 +22,7 @@ import {
     @if (!declined()) {
       <!-- ── Terms + Privacy summary ─────────────────────────────────────── -->
       <header class="consent-hero">
-        <div class="consent-mark" aria-hidden="true">
-          <span></span>
-          <span></span>
-          <mat-icon>policy</mat-icon>
-        </div>
         <div>
-          <p class="consent-eyebrow">First-run consent</p>
           <h2 mat-dialog-title>Terms of Use &amp; Privacy Notice</h2>
           <p>Review the local data policy before configuring a trainer or demo session.</p>
         </div>
@@ -72,7 +66,7 @@ import {
         </section>
 
         <section class="consent-section">
-          <h3>Republic Act 10173 — Data Privacy (Philippines)</h3>
+          <h3>Republic Act 10173: Data Privacy (Philippines)</h3>
           <p>
             In accordance with the <strong>Data Privacy Act of 2012 (RA 10173)</strong>:
           </p>

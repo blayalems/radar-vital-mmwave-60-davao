@@ -9,13 +9,15 @@
     <mat-button-toggle value="all">History</mat-button-toggle>
   </mat-button-toggle-group>
   @if (alerts().length) {
-    <mat-nav-list aria-label="Live alert history">
+    <div class="alerts-list" role="list" aria-label="Live alert history">
       @for (alert of alerts(); track alert.id) {
-        <div mat-list-item class="alert-row">
-          <mat-icon matListItemIcon [class.critical]="alert.severity === 'critical'">{{ alert.severity === 'critical' ? 'error' : 'warning' }}</mat-icon>
-          <span matListItemTitle>{{ alert.msg }}</span>
-          <span matListItemLine>{{ alert.source || 'telemetry' }} | {{ alert.ts | date:'mediumTime' }} @if (alert.snoozedUntil) { | Snoozed }</span>
-          <div matListItemMeta class="alert-actions">
+        <div role="listitem" class="alert-row">
+          <mat-icon class="alert-icon" [class.critical]="alert.severity === 'critical'" aria-hidden="true">{{ alert.severity === 'critical' ? 'error' : 'warning' }}</mat-icon>
+          <div class="alert-body">
+            <div class="alert-msg">{{ alert.msg }}</div>
+            <div class="alert-meta">{{ alert.source || 'telemetry' }} | {{ alert.ts | date:'mediumTime' }} @if (alert.snoozedUntil) { | Snoozed }</div>
+          </div>
+          <div class="alert-actions">
             <button mat-icon-button type="button" (click)="jumpToWaveform(alert)" aria-label="Jump to waveform at alert time">
               <mat-icon>show_chart</mat-icon>
             </button>
@@ -37,10 +39,10 @@
           </div>
         </div>
       }
-    </mat-nav-list>
+    </div>
   } @else {
     <div class="alerts-empty">
-      <mat-icon>check_circle</mat-icon>
+      <mat-icon aria-hidden="true">check_circle</mat-icon>
       <p>No alerts in this filter.</p>
     </div>
   }
@@ -48,17 +50,17 @@
 <mat-dialog-actions align="end">
   <button mat-flat-button type="button" (click)="testAlert()" class="mat-tonal-button">Test alert</button>
   <div class="alerts-export-inline">
-    <button mat-flat-button type="button" (click)="toggleExportMenu()" [disabled]="state.alertHistory().length === 0" class="mat-tonal-button" [attr.aria-expanded]="exportMenuOpen()">
-      <mat-icon>download</mat-icon>Export
+    <button mat-flat-button type="button" (click)="toggleExportMenu()" [disabled]="state.alertHistory().length === 0" class="mat-tonal-button alerts-export-trigger" aria-haspopup="menu" [attr.aria-expanded]="exportMenuOpen()">
+      <mat-icon aria-hidden="true">download</mat-icon>Export
     </button>
     @if (exportMenuOpen()) {
       <div class="alerts-export-menu" role="menu" aria-label="Alert export options">
-        <button mat-button role="menuitem" type="button" (click)="exportHistory('json')"><mat-icon>code</mat-icon>Alert history JSON</button>
-        <button mat-button role="menuitem" type="button" (click)="exportHistory('csv')"><mat-icon>table_view</mat-icon>Alert history CSV</button>
+        <button mat-button role="menuitem" type="button" (click)="exportHistory('json')">Alert history JSON</button>
+        <button mat-button role="menuitem" type="button" (click)="exportHistory('csv')">Alert history CSV</button>
       </div>
     }
   </div>
   <button mat-flat-button type="button" (click)="acknowledgeVisible()" [disabled]="alerts().length === 0" class="mat-tonal-button">Acknowledge visible</button>
-  <button mat-button class="clear-alerts" type="button" (click)="state.clearAlerts()" [disabled]="alerts().length === 0">Clear history</button>
+  <button mat-button class="clear-alerts" type="button" (click)="state.clearAlerts()" [disabled]="state.alertHistory().length === 0">Clear history</button>
   <button mat-flat-button type="button" mat-dialog-close>Done</button>
 </mat-dialog-actions>

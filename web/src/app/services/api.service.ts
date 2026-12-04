@@ -58,7 +58,8 @@ interface NativeHttpPlugin {
     method: string;
     headers: Record<string, string>;
     data?: BodyInit | null;
-  }): Promise<{ status?: number; data?: unknown }>;
+    responseType?: 'json' | 'text' | 'blob' | 'arraybuffer';
+  }): Promise<{ status?: number; data?: unknown; headers?: Record<string, string> }>;
 }
 
 interface CapacitorBridge {
@@ -269,7 +270,7 @@ export class ApiService {
       try {
         const headers = new Headers(init?.headers || {});
         const tok = this.authToken();
-        if (trustedTarget && tok) {
+        if (trustedTarget && tok && !headers.get('X-RVT-Auth')) {
           headers.set('X-RVT-Auth', tok);
         } else if (!trustedTarget) {
           headers.delete('X-RVT-Auth');
@@ -301,7 +302,7 @@ export class ApiService {
     try {
       let httpHeaders = new HttpHeaders(init?.headers as any || {});
       const tok = this.authToken();
-      if (trustedTarget && tok && !httpHeaders.has('X-RVT-Auth')) {
+      if (trustedTarget && tok && !httpHeaders.get('X-RVT-Auth')) {
         httpHeaders = httpHeaders.set('X-RVT-Auth', tok);
       } else if (!trustedTarget) {
         httpHeaders = httpHeaders.delete('X-RVT-Auth').delete('Authorization');
@@ -352,13 +353,13 @@ export class ApiService {
       } catch (_) {}
     }
 
+    const DOWNLOAD_TIMEOUT_MS = 30000;
     const target = resolveTrainerRequestTarget(path, base);
     const trustedTarget = isTrustedTrainerApiTarget(path, base, { allowTauriLoopback: Boolean(tauri?.invoke) });
     const headers = new Headers();
     const token = this.authToken();
     if (trustedTarget && token) {
       headers.set('X-RVT-Auth', token);
-      headers.set('Authorization', `Bearer ${token}`);
     }
     if (tauri?.invoke && base && trustedTarget) {
       const parsedTarget = new URL(target);
@@ -372,7 +373,7 @@ export class ApiService {
             body: null
           }
         }),
-        10000,
+        DOWNLOAD_TIMEOUT_MS,
         'Download timeout'
       );
       if (response.status < 200 || response.status >= 300) throw new Error(`Download failed: HTTP ${response.status}`);
@@ -381,15 +382,68 @@ export class ApiService {
       this.downloadBlob(new Blob([bytes], { type: response.content_type || 'application/octet-stream' }), filename);
       return;
     }
+    const cap = (window as Window & { Capacitor?: CapacitorBridge }).Capacitor;
+    const nativeHttp = cap?.Plugins?.CapacitorHttp || cap?.Plugins?.Http;
+    if (cap?.isNativePlatform?.() && nativeHttp?.request) {
+      const headerObj: Record<string, string> = {};
+      headers.forEach((v, k) => { headerObj[k] = v; });
+      const resp = await this.withTimeout(
+        nativeHttp.request({
+          url: target,
+          method: 'GET',
+          headers: headerObj,
+          responseType: 'blob'
+        }),
+        DOWNLOAD_TIMEOUT_MS,
+        'Download timeout'
+      );
+      const status = Number(resp.status || 0);
+      if (status < 200 || status >= 300) throw new Error(`Download failed: HTTP ${status}`);
+      const respHeaders = resp.headers || {};
+      const contentType =
+        respHeaders['content-type'] ||
+        respHeaders['Content-Type'] ||
+        'application/octet-stream';
+      this.downloadBlob(this.nativeDownloadToBlob(resp.data, contentType), filename);
+      return;
+    }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const response = await this.withTimeout(
       fetch(target, { headers, cache: 'no-store', signal: controller?.signal }),
-      10000,
+      DOWNLOAD_TIMEOUT_MS,
       'Download timeout',
       () => controller?.abort()
     );
     if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
     this.downloadBlob(await response.blob(), filename);
+  }
+
+  private nativeDownloadToBlob(data: unknown, contentType: string): Blob {
+    if (data instanceof Blob) return data;
+    if (data instanceof ArrayBuffer) return new Blob([data], { type: contentType });
+    if (ArrayBuffer.isView(data)) {
+      const copy = new Uint8Array(data.byteLength);
+      copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      return new Blob([copy.buffer], { type: contentType });
+    }
+    if (typeof data === 'string') {
+      // CapacitorHttp (`responseType: 'blob'`) unconditionally calls readStreamAsBase64 on all
+      // MIME types including text/csv and application/json; unwrap line breaks before atob decoding.
+      const normalized = data.replace(/\s+/g, '');
+      if (
+        normalized.length > 0 &&
+        normalized.length % 4 === 0 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)
+      ) {
+        try {
+          const binary = atob(normalized);
+          const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+          return new Blob([bytes], { type: contentType });
+        } catch (_) {}
+      }
+      return new Blob([data], { type: contentType });
+    }
+    return new Blob([JSON.stringify(data ?? '')], { type: contentType });
   }
 
   private downloadBlob(blob: Blob, filename: string): void {
@@ -398,7 +452,7 @@ export class ApiService {
     anchor.href = href;
     anchor.download = filename;
     anchor.click();
-    URL.revokeObjectURL(href);
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
 
   async detectControlMode(): Promise<boolean> {

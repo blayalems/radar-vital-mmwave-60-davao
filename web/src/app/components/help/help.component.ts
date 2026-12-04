@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, OnInit, signal, ChangeDetectorRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -90,6 +91,9 @@ export class HelpComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private pendingRequestedTopic: string | null = null;
+  private scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly searchQuery = signal('');
   protected readonly activeCategory = signal<HelpCategory | 'all'>('all');
@@ -102,6 +106,7 @@ export class HelpComponent implements OnInit {
   protected readonly allTopicsVisible = signal(false);
   protected readonly advancedMode = signal(this.storageValue('rvt-help-advanced') === '1');
   protected readonly selectedTopic = signal(this.storageValue('rvt-help-topic') || 'getting_started');
+  protected readonly expandedTopics = signal<Set<string>>(new Set());
   protected readonly recoverySteps = this.embeddedRecoverySteps();
   protected readonly completedRecoverySteps = signal<Set<string>>(this.readRecoveryProgress());
   protected readonly termsUrl = `${GITHUB_REPO_URL}/blob/main/TERMS.md`;
@@ -110,12 +115,18 @@ export class HelpComponent implements OnInit {
   protected readonly githubRepoUrl = GITHUB_REPO_URL;
 
   protected readonly topicLinks: Array<{ id: string; label: string; icon: string }> = [
-    { id: 'getting_started', label: 'Getting started', icon: 'rocket_launch' },
+    { id: 'getting_started', label: 'Getting started', icon: 'play_circle' },
     { id: 'hardware_setup', label: 'Hardware', icon: 'settings_input_antenna' },
     { id: 'troubleshooting', label: 'Recovery', icon: 'build' },
     { id: 'report_readiness', label: 'Reports', icon: 'assignment_turned_in' },
     { id: 'firmware_truthfulness', label: 'Firmware', icon: 'verified_user' }
   ];
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.scrollTimer !== null) clearTimeout(this.scrollTimer);
+    });
+  }
 
   protected readonly categories: Array<{ id: HelpCategory | 'all'; label: string; icon: string }> = [
     { id: 'all', label: 'All', icon: 'menu_book' },
@@ -191,10 +202,16 @@ export class HelpComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    const requestedTopic = this.route.snapshot.queryParamMap.get('help') || this.route.snapshot.queryParamMap.get('helpTopic');
-    if (requestedTopic && this.entries().some(entry => entry.id === requestedTopic)) {
-      this.openTopic(requestedTopic, false);
-    }
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const requestedTopic = params.get('help') || params.get('helpTopic');
+        this.pendingRequestedTopic = requestedTopic;
+        if (requestedTopic && this.entries().some(entry => entry.id === requestedTopic)) {
+          this.openTopic(requestedTopic, false);
+          this.pendingRequestedTopic = null;
+        }
+      });
     void this.fetchHelpSchema();
   }
 
@@ -213,6 +230,19 @@ export class HelpComponent implements OnInit {
     this.state.triggerHaptic('tap');
   }
 
+  protected setPanelExpanded(topicId: string, expanded: boolean): void {
+    this.expandedTopics.update(current => {
+      const next = new Set(current);
+      if (expanded) next.add(topicId);
+      else next.delete(topicId);
+      return next;
+    });
+    if (expanded) {
+      this.selectedTopic.set(topicId);
+      this.writeStorage('rvt-help-topic', topicId);
+    }
+  }
+
   protected openTopic(topicId: string, scroll = true): void {
     this.searchQuery.set('');
     this.activeCategory.set('all');
@@ -220,11 +250,15 @@ export class HelpComponent implements OnInit {
     this.selectedTopic.set(topicId);
     this.writeStorage('rvt-help-topic', topicId);
     this.state.triggerHaptic('tap');
-    this.cdr.detectChanges();
+    this.cdr.markForCheck();
     if (scroll) {
-      setTimeout(() => {
-        document.querySelector(`[data-help-topic="${topicId}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        this.cdr.detectChanges();
+      if (this.scrollTimer !== null) clearTimeout(this.scrollTimer);
+      this.scrollTimer = setTimeout(() => {
+        this.scrollTimer = null;
+        const target = document.querySelector(`[data-help-topic="${topicId}"]`)
+          || document.querySelector(`[data-help-selected-topic="${topicId}"]`);
+        target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        this.cdr.markForCheck();
       });
     }
   }
@@ -293,7 +327,7 @@ export class HelpComponent implements OnInit {
   private async fetchHelpSchema(): Promise<void> {
     this.loading.set(true);
     try {
-      const schema = await this.api.request<HelpSchema>('/api/help/schema');
+      const schema = await this.api.request<HelpSchema>('/api/help/schema', undefined, true);
       this.schemaVersion.set(schema.version || '');
       const glossary = (schema.glossary || []).map(item => ({
         id: String(item.id || item.term || 'glossary'),
@@ -309,7 +343,12 @@ export class HelpComponent implements OnInit {
         category: 'workflow' as const,
         summary: String(item.a || '')
       }));
-      this.entries.set(this.mergeById(this.baseEntries(), [...faq, ...glossary]));
+      const mergedEntries = this.mergeById(this.baseEntries(), [...faq, ...glossary]);
+      this.entries.set(mergedEntries);
+      if (this.pendingRequestedTopic && mergedEntries.some(entry => entry.id === this.pendingRequestedTopic)) {
+        this.openTopic(this.pendingRequestedTopic, false);
+        this.pendingRequestedTopic = null;
+      }
       this.dspSteps.set(this.mergeByKey(this.embeddedDspSteps(), schema.dsp_steps || [], step => String(step.n)));
       this.troubleshooting.set(this.mergeById(this.embeddedTroubleshooting(), schema.troubleshooting || []));
       this.tooltips.set(this.mergeByKey(
@@ -317,13 +356,15 @@ export class HelpComponent implements OnInit {
         Object.entries(schema.tooltips || {}).map(([key, value]) => ({ key, value })),
         tip => tip.key
       ));
-      this.cdr.detectChanges();
+      this.cdr.markForCheck();
     } catch (_) {
-      this.snackBar.open('Trainer help schema is unavailable; showing embedded guidance.', 'Dismiss', { duration: 5000 });
-      this.cdr.detectChanges();
+      if (!this.state.demoMode()) {
+        this.snackBar.open('Trainer help schema is unavailable; showing embedded guidance.', 'Dismiss', { duration: 5000 });
+      }
+      this.cdr.markForCheck();
     } finally {
       this.loading.set(false);
-      this.cdr.detectChanges();
+      this.cdr.markForCheck();
     }
   }
 

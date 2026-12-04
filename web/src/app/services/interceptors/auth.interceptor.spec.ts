@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
-import { API_BASE_KEY, OPERATOR_TOKEN_KEY } from '../rvt-storage-keys';
+import { API_BASE_KEY, OPERATOR_TOKEN_KEY, TOKEN_KEY } from '../rvt-storage-keys';
 import { rvtAuthInterceptor } from './auth.interceptor';
 
 describe('rvtAuthInterceptor', () => {
@@ -81,6 +81,20 @@ describe('rvtAuthInterceptor', () => {
     const pending = firstValueFrom(http.get(target));
     const request = httpMock.expectOne(target);
     expect(request.request.headers.has('X-RVT-Auth')).toBe(false);
+    request.flush({ ok: true });
+
+    await expect(pending).resolves.toEqual({ ok: true });
+  });
+
+  it('preserves an explicit X-RVT-Auth header on trusted API requests when only a pairing token remains', async () => {
+    sessionStorage.removeItem(OPERATOR_TOKEN_KEY);
+    sessionStorage.setItem(TOKEN_KEY, 'pairing-token-fallback');
+
+    const pending = firstValueFrom(
+      http.post('/api/auth/logout', {}, { headers: { 'X-RVT-Auth': 'captured-operator-token' } })
+    );
+    const request = httpMock.expectOne('/api/auth/logout');
+    expect(request.request.headers.get('X-RVT-Auth')).toBe('captured-operator-token');
     request.flush({ ok: true });
 
     await expect(pending).resolves.toEqual({ ok: true });

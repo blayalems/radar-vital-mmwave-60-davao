@@ -1,11 +1,10 @@
 <h2 mat-dialog-title class="recovery-dialog-title">
-  <span class="material-symbols-rounded recovery-icon">key</span>
   Save your recovery code
 </h2>
 
 <mat-dialog-content class="recovery-dialog-content">
   <p class="recovery-intro">
-    This code is shown <strong>only once</strong>. Store it somewhere safe — you will need it to reset your PIN if you ever forget it.
+    This code is shown <strong>only once</strong>. Store it in a safe place so you can reset your PIN if you forget it.
   </p>
 
   <div class="recovery-code-block" aria-label="Recovery code">
@@ -14,13 +13,13 @@
 
   <div class="copy-row">
     <button mat-stroked-button type="button" (click)="copyCode()" class="copy-button">
-      <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
-      {{ copied() ? 'Copied!' : 'Copy code' }}
+      <mat-icon aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+      {{ copied() ? 'Copied' : 'Copy code' }}
     </button>
   </div>
 
   <p class="recovery-warning">
-    If you lose this code and forget your PIN, use the "Reset from this computer" option on the host machine.
+    If you lose this code and forget your PIN, an operator with access to the desktop host application can reset your PIN using "Reset from this computer" (remote browsers and mobile devices require the recovery code).
   </p>
 </mat-dialog-content>
 

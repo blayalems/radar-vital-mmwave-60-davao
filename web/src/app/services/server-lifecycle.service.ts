@@ -92,6 +92,10 @@ export class ServerLifecycleService {
   private pollTimer: number | null = null;
   private pairingTicker: number | null = null;
   private lastSyncedOrigin = '';
+  private lastAppliedAddress = '';
+  private lastQrSidecarOrigin = '';
+  private lastQrAdvertisedOrigin = '';
+  private lastQrPin = '';
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -127,6 +131,7 @@ export class ServerLifecycleService {
     }
     this.status.set('starting');
     this.lastError.set(null);
+    this.lastAppliedAddress = '';
     if (isLoopbackHttpOrigin(this.api.currentApiBase())) {
       this.api.setApiBase('');
     }
@@ -204,7 +209,8 @@ export class ServerLifecycleService {
 
   private async refreshTauriDetails(): Promise<void> {
     const detail = await this.invoke<NativeTrainerStatus>('native_trainer_status');
-    if (detail.origin) {
+    if (detail.origin && detail.origin !== this.lastAppliedAddress) {
+      this.lastAppliedAddress = detail.origin;
       this.setServerAddress(detail.origin);
     }
     if (detail.bind_mode) {
@@ -212,7 +218,7 @@ export class ServerLifecycleService {
     }
     if (detail.error) {
       this.setError(detail.error);
-      this.pairingInfo.set(null);
+      this.setPairingInfo(null);
     } else if (detail.running && detail.ready) {
       this.status.set('running');
       if (detail.origin && detail.origin !== this.lastSyncedOrigin) {
@@ -220,17 +226,7 @@ export class ServerLifecycleService {
         await this.api.detectControlMode();
       }
       if (this.bindMode() === 'lan') {
-        try {
-          const info = await this.api.request<Record<string, unknown>>('/api/native-pairing-info?format=qr', undefined, true);
-          this.setPairingInfo(this.parsePairingInfo(info));
-        } catch (_) {
-          try {
-            const info = await this.api.request<Record<string, unknown>>('/api/server-info', undefined, true);
-            this.setPairingInfo(this.parsePairingInfo(info));
-          } catch (_) {
-            this.setPairingInfo(null);
-          }
-        }
+        await this.refreshLanPairingInfo(detail.origin || '');
       } else {
         this.setPairingInfo(null);
       }
@@ -242,6 +238,59 @@ export class ServerLifecycleService {
       this.setPairingInfo(null);
     }
     await this.refreshLogTail();
+  }
+
+  private async refreshLanPairingInfo(sidecarOrigin: string): Promise<void> {
+    try {
+      const cached = this.pairingInfo();
+      const hasCachedQr = Boolean(cached?.qr_png_base64) && sidecarOrigin === this.lastQrSidecarOrigin;
+      if (!hasCachedQr) {
+        const raw = await this.api.request<Record<string, unknown>>('/api/native-pairing-info?format=qr', undefined, true);
+        const info = this.parsePairingInfo(raw);
+        this.recordQrSource(sidecarOrigin, info);
+        this.setPairingInfo(info);
+        return;
+      }
+      const raw = await this.api.request<Record<string, unknown>>('/api/native-pairing-info', undefined, true);
+      const info = this.parsePairingInfo(raw);
+      const targetChanged =
+        (info.origin || '') !== this.lastQrAdvertisedOrigin ||
+        (info.active_pin || '') !== this.lastQrPin;
+      if (targetChanged) {
+        const refreshed = await this.api.request<Record<string, unknown>>('/api/native-pairing-info?format=qr', undefined, true);
+        const refreshedInfo = this.parsePairingInfo(refreshed);
+        this.recordQrSource(sidecarOrigin, refreshedInfo);
+        this.setPairingInfo(refreshedInfo);
+        return;
+      }
+      this.setPairingInfo({
+        ...info,
+        qr_png_base64: info.qr_png_base64 || cached?.qr_png_base64
+      });
+    } catch (_) {
+      try {
+        const info = await this.api.request<Record<string, unknown>>('/api/server-info', undefined, true);
+        this.setPairingInfo(this.parsePairingInfo(info));
+      } catch (_) {
+        this.setPairingInfo(null);
+      }
+    }
+  }
+
+  private recordQrSource(sidecarOrigin: string, info: PairingInfo): void {
+    if (info.qr_png_base64) {
+      this.lastQrSidecarOrigin = sidecarOrigin;
+      this.lastQrAdvertisedOrigin = info.origin || '';
+      this.lastQrPin = info.active_pin || '';
+    } else {
+      this.clearQrSource();
+    }
+  }
+
+  private clearQrSource(): void {
+    this.lastQrSidecarOrigin = '';
+    this.lastQrAdvertisedOrigin = '';
+    this.lastQrPin = '';
   }
 
   private parsePairingInfo(raw: Record<string, unknown> | null | undefined): PairingInfo {
@@ -269,6 +318,9 @@ export class ServerLifecycleService {
   }
 
   private setPairingInfo(info: PairingInfo | null): void {
+    if (!info) {
+      this.clearQrSource();
+    }
     this.pairingInfo.set(info);
     if (info?.active_pin_expires_at) {
       this.nowEpochS.set(Math.floor(Date.now() / 1000));

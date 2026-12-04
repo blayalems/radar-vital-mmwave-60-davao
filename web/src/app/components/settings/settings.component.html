@@ -5,7 +5,7 @@
       matInput
       [ngModel]="settingsSearch()"
       (ngModelChange)="settingsSearch.set($event)"
-      placeholder="Search settings — e.g. PIN, theme, threshold, server…"
+      placeholder="Search settings: PIN, theme, threshold, server"
       aria-label="Search settings"
     >
     @if (settingsSearch()) {
@@ -18,7 +18,7 @@
   <div class="settings-grid">
     <!-- Source Mode -->
     @if (settingsCardMatches('connections')) {
-      <mat-card class="settings-card premium-card connection-card">
+      <mat-card class="settings-card connection-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">sensors</mat-icon>
           <mat-card-title>Source mode</mat-card-title>
@@ -29,7 +29,7 @@
               <span class="row-title">Demo mode</span>
               <span class="row-description">Use generated sample telemetry instead of the trainer JSON feed. Intended for UI demos only.</span>
             </div>
-            <mat-slide-toggle [checked]="state.demoMode()" (change)="setDemoMode($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="state.demoMode()" (change)="setDemoMode($event.checked)" aria-label="Demo mode"></mat-slide-toggle>
           </div>
 
           <div class="settings-row">
@@ -37,12 +37,12 @@
               <span class="row-title">Auto-enable Demo on Disconnect</span>
               <span class="row-description">If live polling fails repeatedly, switch to demo automatically. Default is off.</span>
             </div>
-            <mat-slide-toggle [checked]="state.autoDemoOnDisconnect()" (change)="sourceMode.setAutoDemoOnDisconnect($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="state.autoDemoOnDisconnect()" (change)="sourceMode.setAutoDemoOnDisconnect($event.checked)" aria-label="Auto-enable Demo on Disconnect"></mat-slide-toggle>
           </div>
           <mat-form-field appearance="outline" class="form-field-full">
             <mat-label>Trainer server origin</mat-label>
-            <input matInput [ngModel]="endpointInput()" (ngModelChange)="endpointInput.set($event)" placeholder="http://127.0.0.1:8765">
-            <mat-hint>Leave blank when the dashboard is served by the trainer.</mat-hint>
+            <input matInput [ngModel]="endpointInput()" (ngModelChange)="onEndpointInputChange($event)" placeholder="http://127.0.0.1:8765">
+            <mat-hint>Leave blank to use this page origin when served by the trainer (defaults to http://127.0.0.1:8765 in desktop/demo).</mat-hint>
           </mat-form-field>
           <mat-form-field appearance="outline" class="form-field-full">
             <mat-label>Six-digit LAN pairing PIN</mat-label>
@@ -61,7 +61,7 @@
 
     <!-- Python Server -->
     @if (settingsCardMatches('connections')) {
-      <mat-card class="settings-card premium-card python-server-card">
+      <mat-card class="settings-card python-server-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">terminal</mat-icon>
           <mat-card-title>Python server</mat-card-title>
@@ -90,7 +90,7 @@
                 <span class="row-title">Phone access — share on local network</span>
                 <span class="row-description">Allow phones on the same local network to pair and view real-time telemetry.</span>
               </div>
-              <mat-slide-toggle [checked]="isSharing()" [disabled]="connectionBusy()" (change)="onShareToggleChange($event.checked)"></mat-slide-toggle>
+              <mat-slide-toggle [checked]="isSharing()" [disabled]="connectionBusy()" (change)="onShareToggleChange($event.checked)" aria-label="Phone access, share on local network"></mat-slide-toggle>
             </div>
 
             @if (isSharing() && serverLifecycle.bindMode() === 'lan' && serverLifecycle.status() === 'running') {
@@ -162,7 +162,7 @@
           } @else {
             <mat-form-field appearance="outline" class="form-field-full">
               <mat-label>Server address</mat-label>
-              <input matInput [ngModel]="endpointInput()" (ngModelChange)="endpointInput.set($event)" placeholder="http://127.0.0.1:8765">
+              <input matInput [ngModel]="endpointInput()" (ngModelChange)="onEndpointInputChange($event)" placeholder="http://127.0.0.1:8765">
               <mat-hint>Run `python radar_vital_trainer.py serve --bind lan`, then pair this device.</mat-hint>
             </mat-form-field>
             <div class="settings-actions-row server-actions">
@@ -184,7 +184,7 @@
 
     <!-- BLE Reference Scanner -->
     @if (settingsCardMatches('connections')) {
-      <mat-card class="settings-card premium-card ble-scanner-card">
+      <mat-card class="settings-card ble-scanner-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">bluetooth_searching</mat-icon>
           <mat-card-title>BLE reference scanner</mat-card-title>
@@ -205,7 +205,7 @@
           <p class="settings-help-text" role="status" aria-live="polite">{{ bleScanMessage() }}</p>
           @if (bleScanDevices().length > 0) {
             <div class="ble-device-list" role="list" aria-label="BLE scan results">
-              @for (device of bleScanDevices(); track device.address || device.id || device.name) {
+              @for (device of bleScanDevices(); track (device.address || device.id || device.name || 'device') + ':' + $index) {
                 <button type="button" class="ble-device-row" [attr.aria-label]="'Use BLE device ' + (device.name || device.address || device.id || 'unnamed')" (click)="selectBleDevice(device)">
                   <mat-icon>bluetooth</mat-icon>
                   <span class="ble-device-copy">
@@ -225,7 +225,7 @@
 
     <!-- Disconnect Behavior -->
     @if (settingsCardMatches('connections')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">wifi_off</mat-icon>
           <mat-card-title>Disconnect behavior</mat-card-title>
@@ -236,7 +236,7 @@
               <span class="row-title">Freeze on Stale Live Data</span>
               <span class="row-description">When live data disappears, keep the last real payload visible and mark the dashboard stale instead of simulating new activity.</span>
             </div>
-            <mat-slide-toggle [checked]="state.freezeOnStale()" (change)="state.freezeOnStale.set($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="state.freezeOnStale()" (change)="state.freezeOnStale.set($event.checked)" aria-label="Freeze on Stale Live Data"></mat-slide-toggle>
           </div>
         </mat-card-content>
       </mat-card>
@@ -244,7 +244,7 @@
 
     <!-- Appearance -->
     @if (settingsCardMatches('display')) {
-      <mat-card class="settings-card premium-card appearance-card">
+      <mat-card class="settings-card appearance-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">palette</mat-icon>
           <mat-card-title>Appearance</mat-card-title>
@@ -323,7 +323,7 @@
 
     <!-- Material You Dynamic Color -->
     @if (settingsCardMatches('display')) {
-      <mat-card class="settings-card premium-card dynamic-color-card">
+      <mat-card class="settings-card dynamic-color-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar card-avatar-dynamic">palette</mat-icon>
           <mat-card-title>Material You dynamic color</mat-card-title>
@@ -334,7 +334,7 @@
               <span class="row-title">Dynamic Color</span>
               <span class="row-description">Derive UI color tokens from a custom source color.</span>
             </div>
-            <mat-slide-toggle [checked]="dynamicColor.enabled()" (change)="dynamicColor.setEnabled($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="dynamicColor.enabled()" (change)="dynamicColor.setEnabled($event.checked)" aria-label="Dynamic Color"></mat-slide-toggle>
           </div>
 
           @if (dynamicColor.enabled()) {
@@ -348,8 +348,9 @@
 
             <div class="preset-swatches" role="radiogroup" aria-label="Preset color options">
               @for (preset of presetColors; track preset.hex) {
-                <button type="button" class="swatch-btn"
+                <button type="button" class="swatch-btn" role="radio"
                   [class.active]="dynamicColor.sourceColor() === preset.hex"
+                  [attr.aria-checked]="dynamicColor.sourceColor() === preset.hex"
                   [style.--swatch-color]="preset.hex"
                   [attr.aria-label]="preset.name"
                   [attr.title]="preset.name"
@@ -367,7 +368,7 @@
 
     <!-- Idle Privacy Lock -->
     @if (settingsCardMatches('privacy')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">lock</mat-icon>
           <mat-card-title>Privacy & idle lock</mat-card-title>
@@ -398,8 +399,8 @@
               <span class="row-title">Terms consent</span>
               <span class="row-description">
                 Accepted version:
-                <strong>{{ consentRecord()?.version || 'not accepted' }}</strong>
-                — Current required version: <strong>{{ termsVersion }}</strong>
+                <strong>{{ consentRecord()?.version || 'not accepted' }}</strong>,
+                current required version: <strong>{{ termsVersion }}</strong>
               </span>
               <span class="row-description">Accepted at: {{ consentAcceptedLabel() }}</span>
             </div>
@@ -442,7 +443,7 @@
 
     <!-- Haptic Feedback -->
     @if (settingsCardMatches('sound')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">vibration</mat-icon>
           <mat-card-title>Haptic feedback</mat-card-title>
@@ -464,7 +465,7 @@
     }
 
     @if (settingsCardMatches('backup')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">import_export</mat-icon>
           <mat-card-title>Preferences portability</mat-card-title>
@@ -482,7 +483,7 @@
 
     <!-- KPI Alert Thresholds -->
     @if (settingsCardMatches('alerts')) {
-      <mat-card class="settings-card premium-card thresholds-card">
+      <mat-card class="settings-card thresholds-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">warning</mat-icon>
           <mat-card-title>Alert thresholds</mat-card-title>
@@ -497,9 +498,9 @@
               </div>
               <div class="threshold-row">
                 <mat-slider min="20" max="80" step="1" discrete class="slider-field">
-                  <input matSliderThumb [value]="state.kpiThresholds().hrLow" (valueChange)="onThresholdSliderChange('hrLow', $event)">
+                  <input matSliderThumb aria-label="HR Low threshold slider (bpm)" [value]="state.kpiThresholds().hrLow" (valueChange)="onThresholdSliderChange('hrLow', $event)">
                 </mat-slider>
-                <input type="number" min="20" max="80" [ngModel]="state.kpiThresholds().hrLow" (ngModelChange)="onThresholdSliderChange('hrLow', $event)" class="num-input">
+                <input type="number" min="20" max="80" aria-label="HR Low threshold (bpm)" [ngModel]="state.kpiThresholds().hrLow" (ngModelChange)="onThresholdSliderChange('hrLow', $event)" class="num-input">
               </div>
             </div>
 
@@ -511,9 +512,9 @@
               </div>
               <div class="threshold-row">
                 <mat-slider min="60" max="220" step="1" discrete class="slider-field">
-                  <input matSliderThumb [value]="state.kpiThresholds().hrHigh" (valueChange)="onThresholdSliderChange('hrHigh', $event)">
+                  <input matSliderThumb aria-label="HR High threshold slider (bpm)" [value]="state.kpiThresholds().hrHigh" (valueChange)="onThresholdSliderChange('hrHigh', $event)">
                 </mat-slider>
-                <input type="number" min="60" max="220" [ngModel]="state.kpiThresholds().hrHigh" (ngModelChange)="onThresholdSliderChange('hrHigh', $event)" class="num-input">
+                <input type="number" min="60" max="220" aria-label="HR High threshold (bpm)" [ngModel]="state.kpiThresholds().hrHigh" (ngModelChange)="onThresholdSliderChange('hrHigh', $event)" class="num-input">
               </div>
             </div>
 
@@ -525,9 +526,9 @@
               </div>
               <div class="threshold-row">
                 <mat-slider min="2" max="20" step="1" discrete class="slider-field">
-                  <input matSliderThumb [value]="state.kpiThresholds().rrLow" (valueChange)="onThresholdSliderChange('rrLow', $event)">
+                  <input matSliderThumb aria-label="RR Low threshold slider (br/min)" [value]="state.kpiThresholds().rrLow" (valueChange)="onThresholdSliderChange('rrLow', $event)">
                 </mat-slider>
-                <input type="number" min="2" max="20" [ngModel]="state.kpiThresholds().rrLow" (ngModelChange)="onThresholdSliderChange('rrLow', $event)" class="num-input">
+                <input type="number" min="2" max="20" aria-label="RR Low threshold (br/min)" [ngModel]="state.kpiThresholds().rrLow" (ngModelChange)="onThresholdSliderChange('rrLow', $event)" class="num-input">
               </div>
             </div>
 
@@ -539,9 +540,9 @@
               </div>
               <div class="threshold-row">
                 <mat-slider min="10" max="60" step="1" discrete class="slider-field">
-                  <input matSliderThumb [value]="state.kpiThresholds().rrHigh" (valueChange)="onThresholdSliderChange('rrHigh', $event)">
+                  <input matSliderThumb aria-label="RR High threshold slider (br/min)" [value]="state.kpiThresholds().rrHigh" (valueChange)="onThresholdSliderChange('rrHigh', $event)">
                 </mat-slider>
-                <input type="number" min="10" max="60" [ngModel]="state.kpiThresholds().rrHigh" (ngModelChange)="onThresholdSliderChange('rrHigh', $event)" class="num-input">
+                <input type="number" min="10" max="60" aria-label="RR High threshold (br/min)" [ngModel]="state.kpiThresholds().rrHigh" (ngModelChange)="onThresholdSliderChange('rrHigh', $event)" class="num-input">
               </div>
             </div>
           </div>
@@ -557,7 +558,7 @@
 
     <!-- Audio & Voice Alerts -->
     @if (settingsCardMatches('sound')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">volume_up</mat-icon>
           <mat-card-title>Audio alerts</mat-card-title>
@@ -568,7 +569,7 @@
               <span class="row-title">Enable Audio Alerts</span>
               <span class="row-description">Play a brief tone when HR/RR crosses thresholds or connection drops.</span>
             </div>
-            <mat-slide-toggle [checked]="state.audioAlertsEnabled()" (change)="state.audioAlertsEnabled.set($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="state.audioAlertsEnabled()" (change)="state.audioAlertsEnabled.set($event.checked)" aria-label="Enable Audio Alerts"></mat-slide-toggle>
           </div>
 
           <div class="settings-row">
@@ -576,13 +577,13 @@
               <span class="row-title">Voice Announcements</span>
               <span class="row-description">Use browser speech synthesis for eyes-busy alert callouts.</span>
             </div>
-            <mat-slide-toggle [checked]="state.voiceAlertsEnabled()" (change)="state.voiceAlertsEnabled.set($event.checked)"></mat-slide-toggle>
+            <mat-slide-toggle [checked]="state.voiceAlertsEnabled()" (change)="state.voiceAlertsEnabled.set($event.checked)" aria-label="Voice Announcements"></mat-slide-toggle>
           </div>
 
           <div class="audio-control-row">
             <mat-icon class="audio-volume-icon">volume_down</mat-icon>
             <mat-slider min="0" max="1" step="0.05" class="audio-slider">
-              <input matSliderThumb [value]="state.audioVolume()" (valueChange)="state.audioVolume.set($event)">
+              <input matSliderThumb aria-label="Audio alert volume" [value]="state.audioVolume()" (valueChange)="state.audioVolume.set($event)">
             </mat-slider>
             <mat-icon class="audio-volume-icon">volume_up</mat-icon>
             <span class="audio-label">Volume: {{ Math.round(state.audioVolume() * 100) }}%</span>
@@ -599,7 +600,7 @@
 
     <!-- Live Rendering -->
     @if (settingsCardMatches('telemetry')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">insights</mat-icon>
           <mat-card-title>Live rendering</mat-card-title>
@@ -610,7 +611,7 @@
               <span class="row-title">Waveform Window (Seconds)</span>
               <span class="row-description">Cap live chart history to prevent long-session redraw stalls.</span>
             </div>
-            <input type="number" min="10" max="600" step="10" [ngModel]="state.liveBufferSeconds()" (ngModelChange)="onLiveBufferChange($event)" class="num-input waveform-input">
+            <input type="number" min="10" max="600" step="10" aria-label="Waveform window in seconds" [ngModel]="state.liveBufferSeconds()" (ngModelChange)="onLiveBufferChange($event)" class="num-input waveform-input">
           </div>
           <p class="settings-help-text">Live charts keep {{ state.liveBufferSeconds() }} seconds, currently capped at {{ state.maxChartPoints() }} data points.</p>
         </mat-card-content>
@@ -619,7 +620,7 @@
 
     <!-- Update & Version Info -->
     @if (settingsCardMatches('system')) {
-      <mat-card class="settings-card premium-card update-info-card">
+      <mat-card class="settings-card update-info-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">system_update</mat-icon>
           <mat-card-title>Updates & version info</mat-card-title>
@@ -728,7 +729,7 @@
 
     <!-- Data & Diagnostics -->
     @if (settingsCardMatches('system')) {
-      <mat-card class="settings-card premium-card">
+      <mat-card class="settings-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">storage</mat-icon>
           <mat-card-title>Data & diagnostics</mat-card-title>
@@ -759,7 +760,7 @@
 
     <!-- About & Legal (embedded repo cards) -->
     @if (settingsCardMatches('system')) {
-      <mat-card class="settings-card premium-card about-legal-card">
+      <mat-card class="settings-card about-legal-card">
         <mat-card-header>
           <mat-icon mat-card-avatar class="card-avatar">info</mat-icon>
           <mat-card-title>About & legal</mat-card-title>

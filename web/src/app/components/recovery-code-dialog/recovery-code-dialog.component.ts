@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Inject, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,13 +22,22 @@ export interface RecoveryCodeDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecoveryCodeDialogComponent {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly copied = signal(false);
   protected readonly confirmed = signal(false);
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     public readonly dialogRef: MatDialogRef<RecoveryCodeDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public readonly data: RecoveryCodeDialogData,
-  ) {}
+  ) {
+    this.destroyRef.onDestroy(() => {
+      if (this.copyResetTimer !== null) {
+        clearTimeout(this.copyResetTimer);
+        this.copyResetTimer = null;
+      }
+    });
+  }
 
   async copyCode(): Promise<void> {
     const code = this.data.recoveryCode;
@@ -48,7 +57,11 @@ export class RecoveryCodeDialogComponent {
         document.body.removeChild(ta);
       }
       this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
+      if (this.copyResetTimer !== null) clearTimeout(this.copyResetTimer);
+      this.copyResetTimer = setTimeout(() => {
+        this.copyResetTimer = null;
+        this.copied.set(false);
+      }, 2000);
     } catch (_) {
       // Silently ignore copy failures
     }

@@ -257,8 +257,11 @@
         <label class="number-field">
           <span class="visually-hidden">Exploratory distance in metres</span>
           <input matInput type="number" min="0.5" max="3" step="0.05"
-                 [ngModel]="state.setup().distance_m"
-                 (ngModelChange)="setDistance($event)"
+                 [ngModel]="exploratoryDistanceInput()"
+                 (focus)="onExploratoryDistanceFocus()"
+                 (ngModelChange)="onExploratoryDistanceInput($event)"
+                 (blur)="commitExploratoryDistance()"
+                 (keydown.enter)="commitExploratoryDistance()"
                  aria-describedby="exploratoryDistanceHint">
           <span>m</span>
         </label>

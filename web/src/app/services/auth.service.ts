@@ -78,10 +78,11 @@ export class AuthService {
             ...s,
             operator_label: res.operator?.display_name || s.operator_label
           }));
+          this.loading.set(false);
           this.isLocked.set(false);
           this.bootstrapping.set(false);
-          await this.api.detectControlMode();
           this.notifyAuthenticated();
+          await this.api.detectControlMode();
         } else {
           this.clearLocalSession();
         }
@@ -137,6 +138,9 @@ export class AuthService {
    * the `demo:rvt-operator-profiles` localStorage record.
    */
   private hasPersistedProfile(): boolean {
+    if (!this.state.demoSourceActive()) {
+      return false;
+    }
     try {
       const raw = localStorage.getItem(SANDBOX_OPERATOR_PROFILES_KEY);
       if (!raw) return false;
@@ -148,6 +152,13 @@ export class AuthService {
     } catch (_) {
       return false;
     }
+  }
+
+  private isLockoutError(err: unknown, message: string): boolean {
+    if (err instanceof ApiRequestError && (err.code === 'LOCKOUT_ACTIVE' || err.status === 429)) {
+      return true;
+    }
+    return message.includes('LOCKOUT_ACTIVE') || message.toLowerCase().includes('lockout');
   }
 
   async login(operator_id: string, pin: string): Promise<boolean> {
@@ -195,7 +206,7 @@ export class AuthService {
     } catch (err: any) {
       console.error('Login failed', err);
       const msg = this.authErrorMessage(err, 'Invalid PIN.');
-      if (msg.includes('LOCKOUT_ACTIVE') || msg.toLowerCase().includes('lockout')) {
+      if (this.isLockoutError(err, msg)) {
         let retryAfter = 30;
         const match = msg.match(/(\d+)\s*second/i);
         if (match) {
@@ -259,11 +270,13 @@ export class AuthService {
     } catch (err: any) {
       console.error('Reset PIN failed', err);
       const msg = this.authErrorMessage(err, 'Failed to reset PIN.');
-      if (msg.includes('LOCKOUT_ACTIVE') || msg.toLowerCase().includes('lockout')) {
+      if (this.isLockoutError(err, msg)) {
         let retryAfter = 30;
         const match = msg.match(/(\d+)\s*second/i);
         if (match) retryAfter = parseInt(match[1], 10);
-        this.loginError.set(`Too many failed attempts. Try again in ${retryAfter} seconds.`);
+        const lockoutMsg = `Too many failed attempts. Try again in ${retryAfter} seconds.`;
+        this.loginError.set(lockoutMsg);
+        return { success: false, error: lockoutMsg };
       } else {
         this.loginError.set(msg);
       }
@@ -309,8 +322,9 @@ export class AuthService {
 
   lock(): void {
     const token = sessionStorage.getItem(OPERATOR_TOKEN_KEY);
+    const revokePromise = this.revokeToken(token);
     this.clearLocalSession();
-    this.revokeToken(token).catch(() => {});
+    void revokePromise.catch(() => {});
   }
 
   private clearLocalSession(): void {

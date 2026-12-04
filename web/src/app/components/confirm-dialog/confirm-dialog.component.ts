@@ -6,6 +6,9 @@ export interface ConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
+  color?: 'primary' | 'warn';
+  destructive?: boolean;
 }
 
 @Component({
@@ -13,15 +16,28 @@ export interface ConfirmDialogData {
   imports: [MatButtonModule, MatDialogModule],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
-    <mat-dialog-content>{{ data.message }}</mat-dialog-content>
+    <mat-dialog-content class="confirm-body">{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="dialogRef.close(false)">Cancel</button>
-      <button mat-flat-button type="button" (click)="dialogRef.close(true)">{{ data.confirmLabel }}</button>
+      @if (isWarnAction) {
+        <button mat-button type="button" cdkFocusInitial (click)="dialogRef.close(false)">{{ data.cancelLabel || 'Cancel' }}</button>
+        <button mat-flat-button type="button" color="warn" (click)="dialogRef.close(true)">{{ data.confirmLabel }}</button>
+      } @else {
+        <button mat-button type="button" (click)="dialogRef.close(false)">{{ data.cancelLabel || 'Cancel' }}</button>
+        <button mat-flat-button type="button" [color]="data.color || 'primary'" cdkFocusInitial (click)="dialogRef.close(true)">{{ data.confirmLabel }}</button>
+      }
     </mat-dialog-actions>
   `,
+  styles: [`
+    .confirm-body {
+      max-width: 65ch;
+      text-align: left;
+      line-height: 1.5;
+    }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ConfirmDialogComponent {
   readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
   readonly dialogRef = inject(MatDialogRef<ConfirmDialogComponent>);
+  protected readonly isWarnAction = Boolean(this.data.destructive || this.data.color === 'warn');
 }

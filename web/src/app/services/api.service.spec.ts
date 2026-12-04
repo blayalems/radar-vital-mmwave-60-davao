@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApiRequestError, ApiService } from './api.service';
 import { StateService } from './state.service';
 import { PersistenceService } from './persistence.service';
-import { OPERATOR_TOKEN_KEY, SERVER_URL_KEY } from './rvt-storage-keys';
+import { OPERATOR_TOKEN_KEY, SERVER_URL_KEY, TOKEN_KEY } from './rvt-storage-keys';
 
 describe('ApiService', () => {
   let service: ApiService;
@@ -566,5 +566,126 @@ describe('ApiService', () => {
       content: '\\begin{table}[!t]\\end{table}'
     });
     await expect(pending).resolves.toMatchObject({ ok: true, format: 'latex' });
+  });
+
+  it('preserves explicit X-RVT-Auth on Capacitor native HTTP instead of overwriting with pairing token', async () => {
+    for (const request of httpMock.match('/api/status')) {
+      request.flush({ ok: true, mode: 'live' });
+    }
+    sessionStorage.setItem(TOKEN_KEY, 'pairing-token-only');
+    const nativeRequest = vi.fn().mockResolvedValue({ status: 200, data: { ok: true } });
+    (window as Window & { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { CapacitorHttp: { request: nativeRequest } }
+    };
+
+    await expect(service.request(
+      '/api/auth/logout',
+      { method: 'POST', headers: { 'X-RVT-Auth': 'captured-operator-token' } },
+      true
+    )).resolves.toEqual({ ok: true });
+
+    expect(nativeRequest).toHaveBeenCalledWith(expect.objectContaining({
+      headers: expect.objectContaining({ 'x-rvt-auth': 'captured-operator-token' })
+    }));
+  });
+
+  it('sends X-RVT-Auth without disallowed Authorization header during trusted download()', async () => {
+    for (const request of httpMock.match('/api/status')) {
+      request.flush({ ok: true, mode: 'live' });
+    }
+    await service.whenInitialized();
+    service.setApiBase('https://trainer.example:8765');
+    sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'download-operator-token');
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      blob: () => Promise.resolve(new Blob(['csv'], { type: 'text/csv' }))
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await service.download('/api/sessions/s01/files/radar.csv', 'radar.csv');
+
+    const init = fetchSpy.mock.calls[0][1] as RequestInit;
+    const headers = new Headers(init.headers);
+    expect(headers.get('X-RVT-Auth')).toBe('download-operator-token');
+    expect(headers.has('Authorization')).toBe(false);
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+  });
+
+  it('routes download() through Capacitor native HTTP when running on a native platform', async () => {
+    for (const request of httpMock.match('/api/status')) {
+      request.flush({ ok: true, mode: 'live' });
+    }
+    await service.whenInitialized();
+    service.setApiBase('https://192.168.1.50:8765');
+    sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'native-download-token');
+    const nativeRequest = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: { 'content-type': 'text/csv' },
+      data: btoa('a,b\n1,2\n')
+    });
+    (window as Window & { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { CapacitorHttp: { request: nativeRequest } }
+    };
+    let capturedBlob: Blob | null = null;
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:native-mock';
+    });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await service.download('/api/sessions/s01/files/radar.csv', 'radar.csv');
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(nativeRequest).toHaveBeenCalledWith(expect.objectContaining({
+      url: 'https://192.168.1.50:8765/api/sessions/s01/files/radar.csv',
+      method: 'GET',
+      responseType: 'blob',
+      headers: expect.objectContaining({ 'x-rvt-auth': 'native-download-token' })
+    }));
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(capturedBlob).toBeTruthy();
+    expect(await capturedBlob!.text()).toBe('a,b\n1,2\n');
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+  });
+
+  it('decodes base64 binary payloads from Capacitor native HTTP into raw bytes', async () => {
+    for (const request of httpMock.match('/api/status')) {
+      request.flush({ ok: true, mode: 'live' });
+    }
+    await service.whenInitialized();
+    service.setApiBase('https://192.168.1.50:8765');
+    sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'native-download-token');
+    const nativeRequest = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: { 'content-type': 'application/zip' },
+      data: 'UEsDBBQ='
+    });
+    (window as Window & { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { CapacitorHttp: { request: nativeRequest } }
+    };
+    let capturedBlob: Blob | null = null;
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:native-zip';
+    });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    await service.download('/api/sessions/s01/bundle.zip', 'bundle.zip');
+
+    expect(capturedBlob).toBeTruthy();
+    expect(capturedBlob!.type).toBe('application/zip');
+    expect(Array.from(new Uint8Array(await capturedBlob!.arrayBuffer()))).toEqual([0x50, 0x4b, 0x03, 0x04, 0x14]);
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
   });
 });

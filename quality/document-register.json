@@ -2,8 +2,8 @@
   "$schema": "./schemas/document-register.schema.json",
   "schema_version": "rvt-qms-document-register-v1",
   "register_id": "RVT-QMS-REG-001",
-  "register_revision": "R23",
-  "effective_product_version": "16.9.0",
+  "register_revision": "R24",
+  "effective_product_version": "16.10.0",
   "status": "active",
   "owner_role": "quality_manager",
   "approval_method": "protected_pull_request",
@@ -34,14 +34,14 @@
       "title": "Controlled Document Register",
       "path": "quality/document-register.json",
       "record_type": "register",
-      "revision": "R23",
+      "revision": "R24",
       "status": "active",
       "owner_role": "quality_manager",
       "approver_roles": [
         "quality_manager",
         "technical_lead"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",
@@ -55,7 +55,7 @@
       "title": "Requirements Traceability Register",
       "path": "quality/requirements.json",
       "record_type": "register",
-      "revision": "R20",
+      "revision": "R21",
       "status": "active",
       "owner_role": "quality_manager",
       "approver_roles": [
@@ -63,7 +63,7 @@
         "technical_lead",
         "research_lead"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",
@@ -183,14 +183,35 @@
       "title": "Repository Agent Contract",
       "path": "AGENTS.md",
       "record_type": "procedure",
-      "revision": "R18",
+      "revision": "R19",
       "status": "active",
       "owner_role": "technical_lead",
       "approver_roles": [
         "technical_lead",
         "quality_manager"
       ],
-      "effective_product_version": "16.8.0",
+      "effective_product_version": "16.10.0",
+      "supersedes": null,
+      "retention": {
+        "class": "project_lifetime_plus_5_years",
+        "disposition": "archive_then_review"
+      },
+      "confidentiality": "public",
+      "review_interval_months": 6
+    },
+    {
+      "document_id": "RVT-QMS-STD-002",
+      "title": "Clinical UI/UX Anti-Slop Design System",
+      "path": "docs/DESIGN.md",
+      "record_type": "procedure",
+      "revision": "R01",
+      "status": "active",
+      "owner_role": "technical_lead",
+      "approver_roles": [
+        "technical_lead",
+        "quality_manager"
+      ],
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "project_lifetime_plus_5_years",
@@ -204,13 +225,13 @@
       "title": "Engineering Handoff Record",
       "path": "HANDOFF.md",
       "record_type": "record",
-      "revision": "R23",
+      "revision": "R24",
       "status": "active",
       "owner_role": "technical_lead",
       "approver_roles": [
         "technical_lead"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",
@@ -224,14 +245,14 @@
       "title": "Product Changelog",
       "path": "CHANGELOG.md",
       "record_type": "record",
-      "revision": "R20",
+      "revision": "R21",
       "status": "active",
       "owner_role": "release_manager",
       "approver_roles": [
         "release_manager",
         "quality_manager"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",
@@ -245,14 +266,14 @@
       "title": "Project README",
       "path": "README.md",
       "record_type": "guide",
-      "revision": "R19",
+      "revision": "R20",
       "status": "active",
       "owner_role": "technical_lead",
       "approver_roles": [
         "technical_lead",
         "quality_manager"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "project_lifetime_plus_5_years",
@@ -309,7 +330,7 @@
       "title": "Hardware and Software Feedback Loop",
       "path": "docs/system-feedback-loop.md",
       "record_type": "plan",
-      "revision": "R17",
+      "revision": "R18",
       "status": "active",
       "owner_role": "research_lead",
       "approver_roles": [
@@ -317,7 +338,7 @@
         "technical_lead",
         "quality_manager"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",
@@ -353,7 +374,7 @@
       "title": "Physical Acceptance Checklist",
       "path": "docs/physical-acceptance-checklist.md",
       "record_type": "procedure",
-      "revision": "R16",
+      "revision": "R17",
       "status": "active",
       "owner_role": "research_lead",
       "approver_roles": [
@@ -361,7 +382,7 @@
         "firmware_owner",
         "quality_manager"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "project_lifetime_plus_5_years",
@@ -489,7 +510,7 @@
         "release_manager",
         "technical_lead"
       ],
-      "effective_product_version": "16.9.0",
+      "effective_product_version": "16.10.0",
       "supersedes": null,
       "retention": {
         "class": "permanent",

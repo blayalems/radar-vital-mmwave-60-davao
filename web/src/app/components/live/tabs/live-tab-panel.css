@@ -11,7 +11,7 @@
 .diagnostics-card,
 .snapshots-container-card {
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   padding: 16px;
   background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
@@ -77,10 +77,9 @@
 
 .snap-card {
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-  border-radius: var(--rv-r2, 14px) !important;
-  box-shadow: none !important;
+  border-radius: var(--rv-r2, 8px);
   padding: 12px;
-  background: var(--md-sys-color-surface-container-low, #f8fafc) !important;
+  background: var(--md-sys-color-surface-container-low, #f8fafc);
 }
 
 .snap-card-header-row {
@@ -92,6 +91,7 @@
 
 .snap-card-header-row strong {
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .snap-card-actions {
@@ -115,7 +115,7 @@
   margin-bottom: 16px;
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   background: color-mix(in srgb, var(--md-sys-color-primary-container) 36%, var(--md-sys-color-surface));
 }
 
@@ -170,6 +170,7 @@
 
 .snap-mini-kpi strong {
   color: var(--md-sys-color-primary, #0061a4);
+  font-variant-numeric: tabular-nums;
 }
 
 .snap-notes-field {
@@ -204,12 +205,14 @@
   height: 180px;
   margin-top: 12px;
   overflow-y: auto;
-  border-radius: 12px;
-  padding: 16px;
-  background: #0f172a;
-  color: #e2e8f0;
-  font-family: "Courier New", Courier, monospace;
+  border-radius: var(--rv-r2, 8px);
+  border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+  padding: 14px 16px;
+  background: var(--md-sys-color-surface-container-highest, #e6edf5);
+  color: var(--md-sys-color-on-surface, #16212e);
+  font-family: var(--rvt-mono-font, "JetBrains Mono", ui-monospace, monospace);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .audit-card-header {
@@ -231,7 +234,7 @@
 
 .log-stamp {
   flex-shrink: 0;
-  color: #64748b;
+  color: var(--md-sys-color-on-surface-variant, #4d5e74);
 }
 
 .log-msg {
@@ -239,11 +242,29 @@
 }
 
 .log-msg.font-warn {
-  color: #f59e0b;
+  color: var(--md-sys-color-on-warning-container, #8a5a00);
 }
 
 .log-msg.font-danger {
-  color: #ef4444;
+  color: var(--md-sys-color-error, #ba1a1a);
+}
+
+:host-context(html[data-theme='hc']) .event-logger-console {
+  background: var(--md-sys-color-surface, #000000);
+  color: var(--md-sys-color-on-surface, #ffffff);
+  border: 2px solid var(--md-sys-color-outline, #ffffff);
+}
+
+:host-context(html[data-theme='hc']) .log-stamp {
+  color: var(--md-sys-color-on-surface, #ffffff);
+}
+
+:host-context(html[data-theme='hc']) .log-msg.font-warn {
+  color: var(--md-sys-color-tertiary, #ffe066);
+}
+
+:host-context(html[data-theme='hc']) .log-msg.font-danger {
+  color: var(--md-sys-color-error, #ff8a80);
 }
 
 @media (max-width: 1023px) {

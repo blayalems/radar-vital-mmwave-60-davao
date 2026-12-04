@@ -7,7 +7,7 @@
 .server-blocker-card {
   width: min(680px, 100%);
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   background: var(--md-sys-color-surface-container) !important;
 }
 
@@ -24,7 +24,7 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   color: var(--md-sys-color-on-error-container);
   background: var(--md-sys-color-error-container);
 }
@@ -33,13 +33,11 @@
   min-width: 0;
 }
 
-.server-blocker-copy .eyebrow {
+.server-blocker-copy .server-blocker-kicker {
   margin: 0 0 0.25rem;
   color: var(--md-sys-color-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .server-blocker-copy h2 {
@@ -97,7 +95,7 @@
 }
 
 .command-strip-card {
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   box-shadow: none !important;
   padding: 14px 20px;
@@ -124,7 +122,11 @@
   height: 10px;
   margin: 0 4px;
   border-radius: 50%;
-  background: var(--md-sys-color-on-surface, #1b2733);
+  background: var(--md-sys-color-on-surface-variant, #4d5e74);
+}
+
+.timer-dot.recording-dot {
+  background: var(--md-sys-color-error, #ba1a1a);
 }
 
 .timer-meta {
@@ -160,8 +162,8 @@
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1) !important;
   color: var(--md-sys-color-on-surface) !important;
-  transition: transform .25s cubic-bezier(0.2, 0, 0, 1),
-              background-color .25s cubic-bezier(0.2, 0, 0, 1) !important;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 180ms cubic-bezier(0.2, 0, 0, 1) !important;
 }
 
 .cmd-btn:active {

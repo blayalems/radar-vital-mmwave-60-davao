@@ -64,6 +64,8 @@ export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
     const canvas = this.canvasRef.nativeElement;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
     const dpr = window.devicePixelRatio || 1;
 
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -77,12 +79,13 @@ export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
     ctx.clearRect(0, 0, w, h);
 
     // v17 drawSpark: last-60 window, 2px rounded stroke in the vital accent,
-    // then the same path closed to the baseline with a 12% area fill.
+    // then contiguous segments closed to the baseline with a 12% area fill.
     const points = this.data().slice(-60);
-    if (points.length < 2) return;
+    const finitePoints = points.filter(Number.isFinite);
+    if (points.length < 2 || finitePoints.length < 2) return;
 
-    let minV = Math.min(...points);
-    let maxV = Math.max(...points);
+    let minV = Math.min(...finitePoints);
+    let maxV = Math.max(...finitePoints);
     if (maxV - minV < 1) {
       maxV += 1;
       minV -= 1;
@@ -90,28 +93,49 @@ export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
 
     const color = this.resolveColor(this.color());
     const count = points.length;
-    ctx.beginPath();
+    const padY = Math.min(4, Math.max(0, (h - 2) / 2));
+    const innerH = Math.max(1, h - padY * 2);
+
+    const segments: Array<Array<{ x: number; y: number }>> = [];
+    let currentSegment: Array<{ x: number; y: number }> = [];
     points.forEach((val, idx) => {
-      const x = (idx / (count - 1)) * w;
-      const y = h - 4 - ((val - minV) / (maxV - minV)) * (h - 8);
-      if (idx === 0) {
-        ctx.moveTo(x, y);
-      } else {
-        ctx.lineTo(x, y);
+      if (!Number.isFinite(val)) {
+        if (currentSegment.length > 0) {
+          segments.push(currentSegment);
+          currentSegment = [];
+        }
+        return;
       }
+      const x = (idx / (count - 1)) * w;
+      const y = h - padY - ((val - minV) / (maxV - minV)) * innerH;
+      currentSegment.push({ x, y });
     });
+    if (currentSegment.length > 0) {
+      segments.push(currentSegment);
+    }
+
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.globalAlpha = 0.12;
     ctx.fillStyle = color;
-    ctx.fill();
-    ctx.globalAlpha = 1;
+
+    for (const seg of segments) {
+      if (seg.length < 2) continue;
+      ctx.beginPath();
+      seg.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+
+      ctx.lineTo(seg[seg.length - 1].x, h);
+      ctx.lineTo(seg[0].x, h);
+      ctx.closePath();
+      ctx.globalAlpha = 0.12;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 
   /** Canvas cannot consume `var(--…)` directly — resolve it against :root. */

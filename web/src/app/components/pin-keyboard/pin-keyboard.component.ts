@@ -57,18 +57,32 @@ export class PinKeyboardComponent {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyDown(event: KeyboardEvent): void {
-    if (!this.keyboardEnabled || this.loading || this.lockoutSeconds > 0) return;
+    if (
+      !this.keyboardEnabled
+      || this.loading
+      || this.lockoutSeconds > 0
+      || event.defaultPrevented
+      || event.ctrlKey
+      || event.metaKey
+      || event.altKey
+    ) {
+      return;
+    }
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable]')) {
       return;
     }
     const key = event.key;
     if (key >= '0' && key <= '9') {
+      event.preventDefault();
       this.pressKey(key);
     } else if (key === 'Backspace') {
+      event.preventDefault();
       this.pressKey('backspace');
     } else if (key === 'Escape') {
+      event.preventDefault();
       if (this.showCancel) {
+        event.stopPropagation();
         this.cancel.emit();
       } else {
         this.pressKey('clear');

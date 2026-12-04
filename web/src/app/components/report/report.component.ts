@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   OnDestroy,
   OnInit,
@@ -10,7 +11,9 @@ import {
   computed,
   effect,
   inject,
-  signal
+  signal,
+  untracked,
+  viewChildren
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -84,14 +87,52 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly api = inject(ApiService);
   private readonly requests = inject(ReportRequestCoordinator);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly renderScheduler = inject(ChartRenderSchedulerService, { optional: true });
 
   private resizeObserver: ResizeObserver | null = null;
+  private readonly observedTrendCanvases = new Set<HTMLCanvasElement>();
+  private adjudicationAutoFilledKey = '';
   private viewReady = false;
 
+  @ViewChild('hrReportCanvas', { static: false }) hrReportCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('rrReportCanvas', { static: false }) rrReportCanvas?: ElementRef<HTMLCanvasElement>;
+  private readonly hrReportCanvases = viewChildren<ElementRef<HTMLCanvasElement>>('hrReportCanvas');
+  private readonly rrReportCanvases = viewChildren<ElementRef<HTMLCanvasElement>>('rrReportCanvas');
+
   constructor() {
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.requestTrendDraw());
+    }
+
+    effect(() => {
+      const next = new Set<HTMLCanvasElement>();
+      for (const ref of [...this.hrReportCanvases(), ...this.rrReportCanvases()]) {
+        next.add(ref.nativeElement);
+      }
+      if (this.resizeObserver) {
+        for (const el of this.observedTrendCanvases) {
+          if (!next.has(el)) {
+            this.resizeObserver.unobserve(el);
+          }
+        }
+        for (const el of next) {
+          if (!this.observedTrendCanvases.has(el)) {
+            this.resizeObserver.observe(el);
+          }
+        }
+      }
+      this.observedTrendCanvases.clear();
+      for (const el of next) {
+        this.observedTrendCanvases.add(el);
+      }
+      if (next.size > 0) {
+        this.requestTrendDraw();
+      }
+    });
+
     effect(() => {
       this.state.theme();
       this.sessionDataRowsSignal();
@@ -100,17 +141,27 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     });
 
     effect(() => {
+      const sid = this.selectedSessionIdSignal();
       const summary = this.rrObserverSummary();
-      if (summary.unblinded && summary.suggestedMeanBpm !== null && !this.adjudicationFinalValueInput()) {
+      if (!summary.unblinded || summary.suggestedMeanBpm === null || summary.adjudicatedFinalValue !== null) {
+        return;
+      }
+      const key = `${sid}:${summary.lockedCount}:${summary.suggestedMeanBpm}`;
+      if (this.adjudicationAutoFilledKey === key) return;
+      const currentVal = untracked(() => this.adjudicationFinalValueInput());
+      if (!currentVal) {
         this.adjudicationFinalValueInput.set(String(summary.suggestedMeanBpm));
       }
+      this.adjudicationAutoFilledKey = key;
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.resizeObserver?.disconnect();
+      this.observedTrendCanvases.clear();
     });
   }
 
-  @ViewChild('hrReportCanvas', { static: false }) hrReportCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('rrReportCanvas', { static: false }) rrReportCanvas?: ElementRef<HTMLCanvasElement>;
-
-  // Signal-backed state (with property getters/setters for seamless test/ngModel compatibility)
+  // Signal-backed state (with property getters/setters for test and ngModel bindings)
   readonly sessionsSignal = signal<SessionRecord[]>([]);
   get sessions(): SessionRecord[] { return this.sessionsSignal(); }
   set sessions(v: SessionRecord[]) { this.sessionsSignal.set(v); }
@@ -245,7 +296,19 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
 
   readonly artifactDownloading = signal(false);
   readonly analysisStatusLoading = signal(false);
+  readonly analysisRunning = signal(false);
+  readonly signoffSaving = signal(false);
   readonly objectiveExporting = signal(false);
+
+  readonly canSubmitSignoff = computed(() => {
+    const current = this.signoffSignal();
+    const name = (current.operator_name || '').trim();
+    const initials = (current.initials || '').trim();
+    return Boolean(this.selectedSessionIdSignal())
+      && name.length > 0
+      && /^[A-Za-z]{2,5}$/.test(initials)
+      && !this.signoffSaving();
+  });
 
   // Reference observations & blinded dual-observer RR adjudication state
   readonly referencesSignal = signal<ReferenceObservation[]>([]);
@@ -515,15 +578,11 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     void this.loadSessions();
     void this.loadLatestStudyAnalysis();
+    void this.loadObjectiveReports();
   }
 
   ngAfterViewInit(): void {
     this.viewReady = true;
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.requestTrendDraw());
-      if (this.hrReportCanvas) this.resizeObserver.observe(this.hrReportCanvas.nativeElement);
-      if (this.rrReportCanvas) this.resizeObserver.observe(this.rrReportCanvas.nativeElement);
-    }
     this.requestTrendDraw();
   }
 
@@ -537,7 +596,12 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async loadObjectiveReports(): Promise<void> {
-    if (this.objectiveReportsLoadingSignal() || typeof (this.api as Partial<ApiService>).loadObjectiveReport !== 'function') return;
+    const api = this.api as Partial<ApiService>;
+    if (
+      this.objectiveReportsLoadingSignal()
+      || typeof api.loadStudyObjectives !== 'function'
+      || typeof api.loadObjectiveReport !== 'function'
+    ) return;
     this.objectiveReportsLoadingSignal.set(true);
     this.objectiveReportsErrorSignal.set('');
     try {
@@ -756,6 +820,14 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     this.referencesSignal.set([]);
     this.rrAdjudicationSignal.set(null);
     this.referencesError.set('');
+    this.adjudicationAutoFilledKey = '';
+    this.rrObserverIdInput.set('');
+    this.rrRateInput.set('');
+    this.rrBreathCountInput.set('');
+    this.tempValueInput.set('');
+    this.tempCalibrationIdInput.set('');
+    this.hrRefValueInput.set('');
+    this.hrRefSourceInput.set('');
     this.adjudicationFinalValueInput.set('');
     this.adjudicationRationaleInput.set('');
     this.rrTrialDurationInput.set(String(found?.duration_s && found.duration_s > 0 ? found.duration_s : 150));
@@ -880,14 +952,22 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const uncertainty = Number(this.tempUncertaintyInput());
-    await this.saveReferenceObservation(sessionId, {
+    const condition = this.sessionConditionInfo();
+    const payload: ReferenceObservationInput = {
       kind: 'temperature',
       value: val,
       unit: 'degC',
       device_id: this.tempDeviceIdInput().trim() || 'MLX90614',
       calibration_id: this.tempCalibrationIdInput().trim() || undefined,
       uncertainty: Number.isFinite(uncertainty) ? uncertainty : undefined
-    }, () => {
+    };
+    if (condition.barrierType) {
+      payload['barrier_type'] = condition.barrierType;
+    }
+    if (condition.distanceM !== null) {
+      payload['distance_m'] = condition.distanceM;
+    }
+    await this.saveReferenceObservation(sessionId, payload, () => {
       this.tempValueInput.set('');
     });
   }
@@ -1006,13 +1086,24 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async saveSignoff(): Promise<void> {
     const sessionId = this.selectedSessionIdSignal();
+    if (!sessionId || this.signoffSaving()) return;
     const current = this.signoffSignal();
+    const operatorName = (current.operator_name || '').trim();
+    const initials = (current.initials || '').trim().toUpperCase();
+    if (!operatorName) {
+      this.snackBar.open('Enter an operator name before recording sign-off.', 'Dismiss', { duration: 4000 });
+      return;
+    }
+    if (!/^[A-Za-z]{2,5}$/.test(initials)) {
+      this.snackBar.open('Initials must be 2 to 5 letters (A-Z).', 'Dismiss', { duration: 4000 });
+      return;
+    }
     const signoffInput = {
-      operator_name: current.operator_name,
-      initials: current.initials.toUpperCase(),
+      operator_name: operatorName,
+      initials,
       validation_comment: current.validation_comment || ''
     };
-    if (!sessionId) return;
+    this.signoffSaving.set(true);
     try {
       const response = await this.requests.saveSignoff(sessionId, signoffInput);
       const savedSignoff: SessionSignoff = {
@@ -1030,6 +1121,9 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
       this.snackBar.open('Operator validation sign-off recorded.', 'Dismiss', { duration: 4000 });
     } catch (error: unknown) {
       this.snackBar.open(error instanceof Error ? error.message : 'Sign-off could not be saved.', 'Dismiss', { duration: 6000 });
+    } finally {
+      this.signoffSaving.set(false);
+      this.cdr.markForCheck();
     }
   }
 
@@ -1081,17 +1175,19 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   async deleteSelectedSession(): Promise<void> {
     const sessionId = this.selectedSessionIdSignal();
     if (!sessionId || this.selectedSummarySignal()?.sandbox) return;
-    if (this.dialog) {
-      const confirmed = await firstValueFrom(this.dialog.open(ConfirmDialogComponent, {
-        data: {
-          title: 'Soft-delete recorded session?',
-          message: 'Move this recorded session to the trainer trash folder?',
-          confirmLabel: 'Soft-delete session'
-        },
-        restoreFocus: true
-      }).afterClosed());
-      if (!confirmed) return;
+    if (!this.dialog) {
+      this.snackBar.open('Confirmation dialog unavailable; deletion cancelled.', 'Dismiss', { duration: 4000 });
+      return;
     }
+    const confirmed = await firstValueFrom(this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Soft-delete recorded session?',
+        message: 'Move this recorded session to the trainer trash folder?',
+        confirmLabel: 'Soft-delete session'
+      },
+      restoreFocus: true
+    }).afterClosed());
+    if (!confirmed) return;
     try {
       await this.api.deleteSession(sessionId);
       this.snackBar.open('Session moved to trainer trash.', 'Dismiss', { duration: 4000 });
@@ -1238,7 +1334,8 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async rerunAnalysis(): Promise<void> {
     const sessionId = this.selectedSessionIdSignal();
-    if (!sessionId || this.selectedSummarySignal()?.sandbox) return;
+    if (!sessionId || this.selectedSummarySignal()?.sandbox || this.analysisRunning()) return;
+    this.analysisRunning.set(true);
     try {
       await this.api.request<{ ok?: boolean }>(`/api/sessions/${encodeURIComponent(sessionId)}/analyse`, { method: 'POST' });
       this.analysisStatusSignal.set(
@@ -1250,6 +1347,7 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     } catch (error: unknown) {
       this.snackBar.open(error instanceof Error ? error.message : 'Analysis could not be started.', 'Dismiss', { duration: 6000 });
     } finally {
+      this.analysisRunning.set(false);
       this.cdr.markForCheck();
     }
   }
@@ -1306,12 +1404,14 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
       this.compareRowsSignal.set(result.rows);
     } catch (error: unknown) {
       if (this.compareSessionIdSignal() === sessionId) {
+        this.compareSessionIdSignal.set('');
         this.compareSummarySignal.set(null);
         this.compareRowsSignal.set([]);
+        this.compareLoadingSignal.set(false);
         this.snackBar.open(error instanceof Error ? error.message : 'Comparison session could not be loaded.', 'Dismiss', { duration: 5000 });
       }
     } finally {
-      if (this.compareSessionIdSignal() === sessionId) {
+      if (this.compareSessionIdSignal() === sessionId || !this.compareSessionIdSignal()) {
         this.compareLoadingSignal.set(false);
         this.cdr.markForCheck();
         this.requestTrendDraw();
@@ -1361,15 +1461,14 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   private drawReportTrends(): void {
     if (!this.hrReportCanvas || !this.rrReportCanvas) return;
 
-    const valuesFrom = (rows: Array<Record<string, number | string | null>>, keys: string[]): number[] => rows
+    const valuesFrom = (rows: Array<Record<string, number | string | null>>, keys: string[]): Array<number | null> => rows
       .map(row => {
         for (const key of keys) {
           const value = Number(row[key]);
           if (Number.isFinite(value) && value > 0) return value;
         }
         return null;
-      })
-      .filter((value): value is number => value !== null);
+      });
 
     const rows = this.sessionDataRowsSignal();
     const compare = this.compareRowsSignal();
@@ -1383,13 +1482,15 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     const rootStyles = typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement) : null;
     const onSurfaceVariant = rootStyles?.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#64748b';
     const outlineColor = rootStyles?.getPropertyValue('--md-sys-color-outline-variant').trim() || '#f1f5f9';
+    const hrColor = rootStyles?.getPropertyValue('--rv-hr').trim() || '#b62e63';
+    const rrColor = rootStyles?.getPropertyValue('--rv-rr').trim() || '#0e7c72';
 
     const plotReportTrend = (
       canvasRef: ElementRef<HTMLCanvasElement>,
       color: string,
-      points: number[],
-      reference: number[] = [],
-      overlay: number[] = []
+      points: Array<number | null>,
+      reference: Array<number | null> = [],
+      overlay: Array<number | null> = []
     ) => {
       const canvas = canvasRef.nativeElement;
       const w = canvas.clientWidth;
@@ -1407,7 +1508,16 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      if ((!Array.isArray(points) || points.length < 2) && reference.length < 2) {
+      const pad = 12;
+      const innerW = w - pad * 2;
+      const innerH = h - pad * 2;
+      if (innerW <= 0 || innerH <= 0) return;
+
+      const finiteValues = (series: Array<number | null>) =>
+        series.filter((v): v is number => v !== null && Number.isFinite(v));
+
+      const scalePool = finiteValues(points).concat(finiteValues(reference), finiteValues(overlay));
+      if (scalePool.length < 2) {
         ctx.fillStyle = onSurfaceVariant;
         ctx.font = '12px Inter, sans-serif';
         ctx.textAlign = 'center';
@@ -1415,9 +1525,6 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
         return;
       }
 
-      const pad = 12;
-      const innerW = w - pad * 2;
-      const innerH = h - pad * 2;
       ctx.strokeStyle = outlineColor;
       ctx.lineWidth = 1;
       for (let i = 0; i <= 3; i++) {
@@ -1428,52 +1535,85 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
         ctx.stroke();
       }
 
-      const scalePool = points.concat(reference, overlay);
       const minV = Math.min(...scalePool) - 5;
       const maxV = Math.max(...scalePool) + 5;
       const diff = Math.max(1, maxV - minV);
 
-      const traceLine = (series: number[]) => {
-        if (series.length < 2) return;
+      const traceLine = (series: Array<number | null>, strokeColor: string) => {
+        const count = series.length;
+        if (count === 0) return;
         ctx.beginPath();
+        let segmentOpen = false;
+        let runPoints: Array<{ x: number; y: number }> = [];
+        let drawnSegments = 0;
+        const isolatedPoints: Array<{ x: number; y: number }> = [];
+        const flushRun = () => {
+          if (runPoints.length === 1) {
+            isolatedPoints.push(runPoints[0]);
+          }
+          runPoints = [];
+        };
+
         series.forEach((val, idx) => {
-          const x = pad + (idx / (series.length - 1)) * innerW;
+          if (val === null || !Number.isFinite(val)) {
+            segmentOpen = false;
+            flushRun();
+            return;
+          }
+          const x = count === 1 ? pad + innerW / 2 : pad + (idx / (count - 1)) * innerW;
           const y = pad + innerH - ((val - minV) / diff) * innerH;
-          if (idx === 0) {
+          if (!segmentOpen) {
             ctx.moveTo(x, y);
+            segmentOpen = true;
           } else {
             ctx.lineTo(x, y);
+            drawnSegments += 1;
           }
+          runPoints.push({ x, y });
         });
-        ctx.stroke();
+        flushRun();
+
+        if (drawnSegments >= 1) {
+          ctx.stroke();
+        }
+        if (isolatedPoints.length > 0) {
+          ctx.save();
+          ctx.fillStyle = strokeColor;
+          isolatedPoints.forEach((pt) => {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
       };
 
-      if (reference.length >= 2) {
+      if (finiteValues(reference).length >= 1) {
         ctx.save();
         ctx.strokeStyle = onSurfaceVariant;
         ctx.lineWidth = 2;
-        traceLine(reference);
+        traceLine(reference, onSurfaceVariant);
         ctx.restore();
       }
 
-      if (points.length >= 2) {
+      if (finiteValues(points).length >= 1) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5;
-        traceLine(points);
+        traceLine(points, color);
       }
 
-      if (overlay.length >= 2) {
+      if (finiteValues(overlay).length >= 1) {
         ctx.save();
         ctx.strokeStyle = color;
         ctx.globalAlpha = 0.65;
         ctx.lineWidth = 1.8;
         ctx.setLineDash([6, 4]);
-        traceLine(overlay);
+        traceLine(overlay, color);
         ctx.restore();
       }
     };
 
-    plotReportTrend(this.hrReportCanvas, 'rgba(182, 46, 99, 0.95)', hrPoints, hrReference, hrCompare);
-    plotReportTrend(this.rrReportCanvas, 'rgba(14, 124, 114, 0.95)', rrPoints, rrReference, rrCompare);
+    plotReportTrend(this.hrReportCanvas, hrColor, hrPoints, hrReference, hrCompare);
+    plotReportTrend(this.rrReportCanvas, rrColor, rrPoints, rrReference, rrCompare);
   }
 }

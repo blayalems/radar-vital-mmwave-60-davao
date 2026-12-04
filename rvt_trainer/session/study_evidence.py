@@ -268,6 +268,24 @@ def load_references(session_dir: str) -> Dict[str, Any]:
     return value
 
 
+def _session_barrier_type(session_dir: Path) -> Optional[str]:
+    """Return the normalized session barrier type from manifest/summary metadata."""
+
+    for filename in ("session_manifest.json", "session_summary.json"):
+        meta = read_json_if_exists(str(session_dir / filename))
+        if not isinstance(meta, dict):
+            continue
+        raw_barrier = _text(meta.get("barrier_type") or meta.get("barrier"), limit=40).lower()
+        if raw_barrier:
+            return raw_barrier
+        condition_id = _text(meta.get("condition_id"), limit=64).lower()
+        if condition_id.endswith("_cardboard") or condition_id == "cardboard":
+            return "cardboard"
+        if condition_id.endswith("_none") or condition_id == "none":
+            return "none"
+    return None
+
+
 def append_reference(session_dir: str, payload: Mapping[str, Any], *, actor: object = None) -> Dict[str, Any]:
     with _EVIDENCE_LOCK:
         root = Path(session_dir).resolve()
@@ -276,7 +294,9 @@ def append_reference(session_dir: str, payload: Mapping[str, Any], *, actor: obj
         kind = _text(payload.get("kind"), limit=40).lower()
         if kind not in {"rr_observer", "temperature", "hr"}:
             raise ValueError("reference kind must be rr_observer, temperature, or hr")
-        if kind == "temperature" and str(payload.get("barrier_type") or "none").lower() == "cardboard":
+        session_barrier = _session_barrier_type(root)
+        payload_barrier = _text(payload.get("barrier_type"), limit=40).lower()
+        if kind == "temperature" and ("cardboard" in {session_barrier, payload_barrier}):
             raise ValueError("temperature reference capture is limited to unobstructed trials")
         observer_id = _text(payload.get("observer_id") or actor, limit=80) or None
         raw_references = result.get("references")
@@ -490,7 +510,7 @@ def _validate_completed_job_artifacts(
     """Validate the immutable identity and hashes before objective promotion."""
 
     root = _root(sessions_root)
-    expected_version = _text(product_version, limit=32) or "16.9.0"
+    expected_version = _text(product_version, limit=32) or "16.10.0"
     job_id = _text(job.get("job_id"), limit=100)
     expected_output_root = (root / "study_analysis" / job_id).resolve()
     output_value = _text(job.get("output_dir"), limit=1000)
@@ -635,7 +655,7 @@ def objective_report(
     *,
     objectives: Mapping[str, Any],
     sessions_root: str,
-    product_version: object = "16.9.0",
+    product_version: object = "16.10.0",
 ) -> Dict[str, Any]:
     wanted = _text(objective_id, limit=80)
     known = [item for item in objectives.get("objectives", []) if isinstance(item, dict) and str(item.get("id")) == wanted]
@@ -657,7 +677,7 @@ def objective_report(
         expected = int(cast(Any, known[0].get("trial_count") or matrix.get("no_subject_expected") or 72))
         threshold = float(known[0].get("threshold") or 0.05)
         common_provenance = {
-            "product_version": _text(product_version, limit=32) or "16.9.0",
+            "product_version": _text(product_version, limit=32) or "16.10.0",
             "objective": known[0],
             "sessions_root": str(Path(sessions_root).resolve()),
             "no_subject_attempt_count": int(cast(Any, matrix.get("no_subject_attempt_count") or 0)),
@@ -882,7 +902,7 @@ def objective_report(
         "report": report,
         "exclusions": exclusions,
         "provenance": {
-            "product_version": _text(product_version, limit=32) or "16.9.0",
+            "product_version": _text(product_version, limit=32) or "16.10.0",
             "objective": known[0],
             "latest_job_id": latest.get("job_id") if latest else None,
             "sessions_root": str(Path(sessions_root).resolve()),

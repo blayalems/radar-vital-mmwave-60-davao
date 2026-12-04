@@ -15,9 +15,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
 
 import { StateService } from '../../services/state.service';
 import { ApiRequestError, ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 import { TelemetryService } from '../../services/telemetry.service';
 import { AudioService } from '../../services/audio.service';
 import { BluetoothService } from '../../services/bluetooth.service';
@@ -172,16 +174,26 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   protected participantRosterValid = false;
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly auth = inject(AuthService, { optional: true });
+  private readonly dialog = inject(MatDialog, { optional: true });
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
   private readonly preflightRequests = inject(PreflightRequestCoordinator);
 
   @ViewChild('radarCanvas', { static: false }) radarCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('trendCanvas', { static: false }) trendCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild(ParticipantStudySetupComponent) studySetup?: ParticipantStudySetupComponent;
 
   private canvasCtx: CanvasRenderingContext2D | null = null;
   private trendCtx: CanvasRenderingContext2D | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private viewReady = false;
+  private destroyed = false;
+  private homeInitialized = false;
+  private initRunSeq = 0;
+  private lastInitializedSourceKey = '';
+  private lastSparklineSourceKey = '';
+  private sparklineRunSeq = 0;
+  private customMinutesEditing = false;
   private readonly sparklineRenderOwner = {};
   private sparklineQueueTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -200,12 +212,47 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.sessionFilter();
       this.scheduleSessionSparklines();
     });
+
+    effect(() => {
+      const setup = this.state.setup();
+      if (this.customMinutesEditing) return;
+      if (setup.customUnit === 'm' && setup.customDuration >= 1 && setup.customDuration <= 60) {
+        this.customMinutesInput.set(String(setup.customDuration));
+      } else {
+        this.customMinutesInput.set('');
+      }
+    });
+
+    effect(() => {
+      const demoActive = typeof this.state.demoSourceActive === 'function' ? this.state.demoSourceActive() : false;
+      const ctlStatus = this.state.ctlStatus();
+      const lifecycleStatus = typeof this.serverLifecycle.status === 'function' ? this.serverLifecycle.status() : 'unknown';
+      const locked = this.auth?.isLocked ? this.auth.isLocked() : false;
+      const sourceScopeKey = `${demoActive ? 1 : 0}:${ctlStatus?.mode ?? ''}`;
+      if (sourceScopeKey !== this.lastSparklineSourceKey) {
+        this.lastSparklineSourceKey = sourceScopeKey;
+        this.sparklineCache = {};
+        this.sparklineRunSeq += 1;
+      }
+
+      if (!this.homeInitialized || this.destroyed) return;
+      const nextKey = `${sourceScopeKey}:${ctlStatus?.ok ? 1 : 0}:${lifecycleStatus}:${locked ? 1 : 0}`;
+      if (!this.lastInitializedSourceKey || nextKey === this.lastInitializedSourceKey) return;
+
+      const canLoadLive = lifecycleStatus !== 'stopped' && Boolean(ctlStatus?.ok || lifecycleStatus === 'running');
+      if (!locked && (demoActive || canLoadLive)) {
+        this.lastInitializedSourceKey = nextKey;
+        void this.initializeHome(true);
+      }
+    });
   }
 
   // Local form and loading state signals
   readonly radarPorts = signal<string[]>([...DEFAULT_RADAR_PORT_CHOICES]);
   readonly bleDevices = signal<BleScanDevice[]>([]);
   readonly subjectProfiles = signal<Record<string, SubjectProfileRecord>>({});
+  readonly subjectProfilesError = signal('');
+  readonly sessionsError = signal('');
   readonly preflightError = signal('');
   readonly isScanningPorts = signal(false);
   readonly isScanningBle = signal(false);
@@ -216,6 +263,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly sessionsLoading = signal(false);
   readonly subjectProfilesLoading = signal(false);
   readonly isStartingSession = signal(false);
+  readonly customMinutesInput = signal('');
   readonly selectedDurationSignal = signal(30);
   get selectedDuration(): number {
     return this.selectedDurationSignal();
@@ -325,28 +373,47 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   });
 
   ngOnInit() {
+    this.homeInitialized = true;
     this.selectedDuration = this.state.setup().duration_s;
-    void this.initializeHome();
+    void this.initializeHome(false);
   }
 
-  private async initializeHome(): Promise<void> {
+  private currentSourceKey(): string {
+    const demoActive = typeof this.state.demoSourceActive === 'function' ? this.state.demoSourceActive() : false;
+    const ctlStatus = this.state.ctlStatus();
+    const lifecycleStatus = typeof this.serverLifecycle.status === 'function' ? this.serverLifecycle.status() : 'unknown';
+    const locked = this.auth?.isLocked ? this.auth.isLocked() : false;
+    return `${demoActive ? 1 : 0}:${ctlStatus?.mode ?? ''}:${ctlStatus?.ok ? 1 : 0}:${lifecycleStatus}:${locked ? 1 : 0}`;
+  }
+
+  private async initializeHome(isRecovery = false): Promise<void> {
+    const seq = ++this.initRunSeq;
     await this.serverLifecycle.bootstrap();
+    if (this.destroyed || seq !== this.initRunSeq) return;
+    this.lastInitializedSourceKey = this.currentSourceKey();
     if (this.serverLifecycle.status() === 'offline' || this.serverLifecycle.status() === 'error') {
       // In demo/sandbox mode the Python server is intentionally absent; still
       // load the sandbox preflight, sessions and defaults so the readiness
       // surfaces populate. Only bail out when a live trainer is expected.
       if (!this.state.demoMode() && !this.state.autoDemoActive()) {
-        this.snackBar.open('Python server is offline. Use Settings > Python Server to start, pair, or retry.', 'Dismiss', { duration: 7000 });
+        if (!isRecovery) {
+          this.snackBar.open('Python server is offline. Use Settings > Python Server to start, pair, or retry.', 'Dismiss', { duration: 7000 });
+        }
         return;
       }
     }
+    this.sparklineCache = {};
+    this.sparklineRunSeq += 1;
     await Promise.all([
       this.refreshDefaults(),
       this.loadSubjectProfiles(),
       this.loadSessions(),
-      this.compatibility.refresh(this.state.ctlStatus())
+      this.compatibility.refresh(this.state.ctlStatus()),
+      ...(isRecovery && this.studySetup ? [this.studySetup.refreshAll()] : [])
     ]);
+    if (this.destroyed || seq !== this.initRunSeq) return;
     await this.scanSerialPorts(false);
+    if (this.destroyed || seq !== this.initRunSeq) return;
     await this.runPreflight();
   }
 
@@ -370,8 +437,10 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   @HostListener('document:keydown', ['$event'])
   onKeyboardShortcut(event: KeyboardEvent): void {
     if (event.defaultPrevented || this.state.currentView() !== 'home' || event.repeat) return;
+    if (this.auth?.isLocked?.()) return;
+    if (this.dialog && this.dialog.openDialogs.length > 0) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+    if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="menu"], [role="listbox"]')) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const key = event.key.toLowerCase();
     if (key === 'q') {
@@ -400,6 +469,9 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
+    this.initRunSeq += 1;
+    this.sparklineRunSeq += 1;
     this.renderScheduler.cancel(this);
     this.renderScheduler.cancel(this.sparklineRenderOwner);
     if (this.sparklineQueueTimer) clearTimeout(this.sparklineQueueTimer);
@@ -430,15 +502,60 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   selectDuration(seconds: number) {
+    this.customMinutesEditing = false;
+    this.customMinutesInput.set('');
     this.selectedDuration = seconds;
-    this.state.setup.update(s => ({ ...s, duration_s: seconds }));
+    this.state.setup.update(s => ({
+      ...s,
+      duration_s: seconds,
+      customDuration: seconds,
+      customUnit: 's'
+    }));
     this.state.triggerHaptic('tap');
   }
 
+  onCustomMinutesFocus(): void {
+    this.customMinutesEditing = true;
+  }
+
+  onCustomMinutesInput(value: unknown): void {
+    const text = String(value ?? '');
+    this.customMinutesInput.set(text);
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const raw = Number(trimmed);
+    if (Number.isFinite(raw) && raw >= 1 && raw <= 60) {
+      const minutes = Math.round(raw);
+      const seconds = minutes * 60;
+      this.selectedDuration = seconds;
+      this.state.setup.update(s => ({
+        ...s,
+        duration_s: seconds,
+        customDuration: minutes,
+        customUnit: 'm'
+      }));
+    }
+  }
+
+  commitCustomDurationMinutes(): void {
+    this.customMinutesEditing = false;
+    const trimmed = this.customMinutesInput().trim();
+    if (!trimmed) {
+      if (this.state.setup().customUnit === 'm') {
+        this.selectDuration(30);
+      }
+      return;
+    }
+    this.selectCustomDurationMinutes(trimmed);
+    this.customMinutesInput.set(String(this.state.setup().customDuration));
+  }
+
   selectCustomDurationMinutes(value: unknown): void {
-    const minutes = Math.max(1, Math.min(60, Math.round(Number(value) || 1)));
+    const raw = Number(value);
+    const minutes = Math.max(1, Math.min(60, Math.round(Number.isFinite(raw) && raw > 0 ? raw : 1)));
     const seconds = minutes * 60;
     this.selectedDuration = seconds;
+    this.customMinutesInput.set(String(minutes));
     this.state.setup.update(s => ({
       ...s,
       duration_s: seconds,
@@ -458,10 +575,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   async loadSubjectProfiles(): Promise<void> {
     this.subjectProfilesLoading.set(true);
+    this.subjectProfilesError.set('');
     try {
       this.subjectProfiles.set(await this.api.loadSubjectProfiles());
-    } catch (_) {
+    } catch (error: unknown) {
       this.subjectProfiles.set({});
+      this.subjectProfilesError.set(error instanceof Error && error.message ? error.message : 'Subject profiles could not be loaded.');
     } finally {
       this.subjectProfilesLoading.set(false);
     }
@@ -469,10 +588,14 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   async loadSessions(): Promise<void> {
     this.sessionsLoading.set(true);
+    this.sessionsError.set('');
     try {
+      this.sparklineCache = {};
+      this.sparklineRunSeq += 1;
       this.state.sessionItems.set(await this.api.loadSessions());
-    } catch (_) {
+    } catch (error: unknown) {
       this.state.sessionItems.set([]);
+      this.sessionsError.set(error instanceof Error && error.message ? error.message : 'Session history could not be loaded.');
     } finally {
       this.sessionsLoading.set(false);
     }
@@ -539,8 +662,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         this.bleDevices.set(response.devices || []);
       } else if (this.bluetooth.isSupported() && !this.state.demoMode()) {
         const dev = await this.bluetooth.requestDevice();
-        if (dev && dev.name) {
-          const address = dev.id || dev.name || '';
+        const address = String(dev.nativeHandle?.address || dev.id || '').trim();
+        this.bleDevices.set([{
+          id: dev.id,
+          name: dev.name || 'BLE oximeter',
+          address
+        }]);
+        if (address) {
           this.state.setup.update(s => ({ ...s, ble_address: address }));
           void this.runPreflight();
         }
@@ -700,7 +828,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   preflightProgressLabel(): string {
     if (this.isPreflightRunning) return this.preflightChecks.length ? 'Refreshing hardware checks...' : 'Running hardware checks...';
     if (this.preflightChecks.length && this.preflightRequests.lastValidFingerprint !== this.currentPreflightFingerprint()) {
-      return 'Setup changed — run checks again';
+      return 'Setup changed. Run checks again.';
     }
     const updatedAt = this.state.preflightUpdatedAtMs();
     return updatedAt ? `Last checked ${new Date(updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Not checked yet';
@@ -801,11 +929,13 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async drawAllSparklines(): Promise<void> {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || this.destroyed) return;
     const canvases = document.querySelectorAll('canvas.session-micro-sparkline') as NodeListOf<HTMLCanvasElement>;
     if (!canvases.length) return;
 
+    const seq = ++this.sparklineRunSeq;
     for (const canvas of Array.from(canvases)) {
+      if (this.destroyed || seq !== this.sparklineRunSeq || !canvas.isConnected) return;
       const sessionId = canvas.getAttribute('data-session-id');
       if (!sessionId) continue;
 
@@ -813,10 +943,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       if (!points) {
         try {
           const response = await this.api.request<SessionDataPayload>(`/api/sessions/${encodeURIComponent(sessionId)}/data?points=20`);
+          if (this.destroyed || seq !== this.sparklineRunSeq || !canvas.isConnected) return;
           const rows = response.rows || [];
           points = rows.map(r => Number(r['reported_hr'])).filter(Number.isFinite);
           this.sparklineCache[sessionId] = points;
         } catch (_) {
+          if (this.destroyed || seq !== this.sparklineRunSeq || !canvas.isConnected) return;
           points = [];
         }
       }
@@ -896,6 +1028,9 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private async performStartSession(): Promise<void> {
+    if (this.customMinutesEditing) {
+      this.commitCustomDurationMinutes();
+    }
     this.state.triggerHaptic('sessionStart');
     if (!this.participantRosterValid) {
       this.cancelStartIntent();
@@ -1064,12 +1199,18 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private animateRadarCanvas() {
     const ctx = this.canvasCtx;
-    if (!ctx) return;
+    const el = this.radarCanvas?.nativeElement;
+    if (!ctx || !el) return;
 
-    const el = this.radarCanvas.nativeElement;
     const w = el.clientWidth;
     const h = el.clientHeight;
-    
+    if (w <= 0 || h <= 0) return;
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(cx, cy) - 24;
+    if (radius <= 0) return;
+
     // Support high-DPI scaling
     const dpr = window.devicePixelRatio || 1;
     if (el.width !== w * dpr || el.height !== h * dpr) {
@@ -1080,10 +1221,6 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.scale(dpr, dpr);
 
     ctx.clearRect(0, 0, w, h);
-
-    const cx = w / 2;
-    const cy = h / 2;
-    const radius = Math.min(cx, cy) - 24;
 
     // Fixed teal/green instrument palette — the scope container is dark in every
     // theme (see redesign mockup), so themed surface tokens would wash out.
@@ -1159,17 +1296,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       ctx.arc(cx, cy, rrPulseRadius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Target blip positioned by range (clamped) along the sweep heading, with a glow.
+      // Target blip positioned by range (clamped) along the sweep heading.
       const norm = Math.max(0.12, Math.min(1, range / 210));
       const bx = cx + radius * norm * Math.cos(angle);
       const by = cy + radius * norm * Math.sin(angle);
       ctx.save();
       ctx.fillStyle = blipColor;
-      ctx.shadowColor = blipColor;
-      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.arc(bx, by, 4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(bx, by, 6, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
 
       ctx.fillStyle = mutedText;
@@ -1186,11 +1326,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private animateTrendCanvas() {
     const ctx = this.trendCtx;
-    if (!ctx) return;
+    const el = this.trendCanvas?.nativeElement;
+    if (!ctx || !el) return;
 
-    const el = this.trendCanvas.nativeElement;
     const w = el.clientWidth;
     const h = el.clientHeight;
+    if (w <= 0 || h <= 0) return;
 
     const dpr = window.devicePixelRatio || 1;
     if (el.width !== w * dpr || el.height !== h * dpr) {
@@ -1207,17 +1348,17 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const rrs = spark.rr;
 
     const styles = getComputedStyle(document.documentElement);
-    const tertiaryColor = styles.getPropertyValue('--md-sys-color-tertiary').trim() || '#00a496';
-    const secondaryColor = styles.getPropertyValue('--md-sys-color-secondary').trim() || '#6169c6';
-    const outlineColor = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#e2e8f0';
-    const onSurface = styles.getPropertyValue('--md-sys-color-on-surface').trim() || '#94a3b8';
+    const tertiaryColor = styles.getPropertyValue('--md-sys-color-tertiary').trim() || '#00697d';
+    const secondaryColor = styles.getPropertyValue('--md-sys-color-secondary').trim() || '#50617b';
+    const outlineColor = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
+    const onSurface = styles.getPropertyValue('--md-sys-color-on-surface').trim() || '#4d5e74';
 
-    const tertiaryRGB = this.parseColorToRgb(tertiaryColor, { r: 0, g: 164, b: 150 });
-    const secondaryRGB = this.parseColorToRgb(secondaryColor, { r: 97, g: 105, b: 198 });
+    const tertiaryRGB = this.parseColorToRgb(tertiaryColor, { r: 0, g: 105, b: 125 });
+    const secondaryRGB = this.parseColorToRgb(secondaryColor, { r: 80, g: 97, b: 123 });
 
     if (!hrs.length) {
       ctx.fillStyle = onSurface;
-      ctx.font = '11px Roboto, sans-serif';
+      ctx.font = '11px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Awaiting trend data...', w / 2, h / 2);
       return;
@@ -1238,6 +1379,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const pad = 12;
     const plotWidth = w - pad * 2;
     const plotHeight = h - pad * 2;
+    if (plotWidth <= 0 || plotHeight <= 0) return;
 
     const drawLine = (data: number[], color: string, minVal: number, maxVal: number) => {
       const count = data.length;
@@ -1248,14 +1390,19 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
+      let started = false;
 
       for (let i = 0; i < count; i++) {
         const val = data[i];
+        if (!Number.isFinite(val)) {
+          started = false;
+          continue;
+        }
         const x = pad + (i / (maxItems - 1)) * plotWidth;
         const y = pad + plotHeight - ((val - minVal) / diff) * plotHeight;
-        
-        if (i === 0) {
+        if (!started) {
           ctx.moveTo(x, y);
+          started = true;
         } else {
           ctx.lineTo(x, y);
         }

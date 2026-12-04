@@ -154,6 +154,8 @@ export class ParticipantStudySetupComponent implements OnInit, OnDestroy {
   // 0.6 m Unobstructed MLX90614 5-min acclimatization timer state
   readonly acclimatizationRemainingS = signal(ACCLIMATIZATION_DURATION_S);
   readonly acclimatizationRunning = signal(false);
+  readonly exploratoryDistanceInput = signal(String(this.state.setup().distance_m));
+  private editingDistance = false;
   private acclimatizationTimer: ReturnType<typeof setInterval> | null = null;
   private scheduleRequestSeq = 0;
 
@@ -251,15 +253,36 @@ export class ParticipantStudySetupComponent implements OnInit, OnDestroy {
       const demo = this.state.demoSourceActive();
       this.restoreAcclimatizationTimer(pid, demo);
     });
+
+    effect(() => {
+      const distance = this.state.setup().distance_m;
+      if (!this.editingDistance) {
+        this.exploratoryDistanceInput.set(String(distance));
+      }
+    });
   }
 
   ngOnInit(): void {
     this.updateCondition({});
-    if (this.state.setup().study_mode === 'confirmatory') this.applyConfirmatoryDuration();
-    void this.loadParticipants();
-    void this.loadObjectives();
-    void this.loadReadiness();
-    void this.loadProtocol();
+    void this.refreshAll();
+  }
+
+  async refreshAll(): Promise<void> {
+    const readinessPromise = this.loadReadiness().then(() => {
+      if (this.collectionAuthorized() || this.state.demoSourceActive()) {
+        if (this.state.setup().study_mode === 'confirmatory') {
+          this.applyConfirmatoryDuration();
+        }
+      } else if (this.state.setup().study_mode === 'confirmatory') {
+        this.fallbackToExploratoryMode();
+      }
+    });
+    await Promise.all([
+      readinessPromise,
+      this.loadParticipants(),
+      this.loadObjectives(),
+      this.loadProtocol()
+    ]);
   }
 
   ngOnDestroy(): void {
@@ -595,12 +618,52 @@ export class ParticipantStudySetupComponent implements OnInit, OnDestroy {
     this.state.triggerHaptic('tap');
   }
 
+  private fallbackToExploratoryMode(): void {
+    const current = this.state.setup();
+    const distance = Math.max(0.5, Math.min(3.0, current.distance_m || 0.6));
+    const nextDuration = current.duration_s === CONFIRMATORY_DURATION_S && current.customUnit === 's'
+      ? 30
+      : current.duration_s;
+    this.updateCondition({ study_mode: 'exploratory', distance_m: distance });
+    if (nextDuration !== current.duration_s) {
+      this.updateSetup({ duration_s: nextDuration, customDuration: nextDuration, customUnit: 's' });
+      this.durationSelected.emit(nextDuration);
+    }
+  }
+
+  onExploratoryDistanceFocus(): void {
+    this.editingDistance = true;
+  }
+
+  onExploratoryDistanceInput(value: unknown): void {
+    const text = String(value ?? '');
+    this.exploratoryDistanceInput.set(text);
+    if (!text.trim()) return;
+    const raw = Number(text);
+    if (Number.isFinite(raw) && raw >= 0.5 && raw <= 3.0) {
+      const rounded = Math.round(raw * 100) / 100;
+      this.updateCondition({ distance_m: rounded });
+    }
+  }
+
+  commitExploratoryDistance(): void {
+    this.editingDistance = false;
+    const text = this.exploratoryDistanceInput().trim();
+    const raw = text ? Number(text) : NaN;
+    const nextValue = Number.isFinite(raw) ? raw : this.state.setup().distance_m;
+    this.setDistance(nextValue);
+    this.exploratoryDistanceInput.set(String(this.state.setup().distance_m));
+  }
+
   setDistance(value: unknown): void {
     const raw = Number(value);
     const distance = this.state.setup().study_mode === 'confirmatory'
       ? raw
-      : Math.round(Math.max(0.5, Math.min(3.0, raw || 0.5)) * 100) / 100;
+      : Math.round(Math.max(0.5, Math.min(3.0, Number.isFinite(raw) ? raw : 0.5)) * 100) / 100;
     this.updateCondition({ distance_m: distance });
+    if (!this.editingDistance) {
+      this.exploratoryDistanceInput.set(String(distance));
+    }
   }
 
   setBarrier(barrier: BarrierType): void {

@@ -440,4 +440,205 @@ describe('ReportComponent request ownership', () => {
     }, 'latex', false);
     expect(faTex.content).toContain('No-subject false alarm & -- & -- & -- & -- \\\\');
   });
+
+  it('loads objective reports in ngOnInit when objective endpoints are available', async () => {
+    const loadStudyObjectives = vi.fn().mockResolvedValue({ objectives: [{ id: 'objective_1_rr' }] });
+    const loadObjectiveReport = vi.fn().mockResolvedValue({ objective_id: 'objective_1_rr', status: 'ready' });
+    (component as unknown as { api: Record<string, unknown> }).api = {
+      request,
+      loadSessions: vi.fn().mockResolvedValue({ sessions: [] }),
+      loadStudyObjectives,
+      loadObjectiveReport,
+    };
+
+    request.mockResolvedValue({ sessions: [] });
+    component.ngOnInit();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(loadStudyObjectives).toHaveBeenCalledTimes(1);
+    expect(loadObjectiveReport).toHaveBeenCalledWith('objective_1_rr');
+  });
+
+  it('resets reference inputs on session switch and does not clobber cleared adjudication input', async () => {
+    component.rrObserverIdInput.set('Obs-A');
+    component.rrRateInput.set('16');
+    component.rrBreathCountInput.set('40');
+    component.tempValueInput.set('36.6');
+    component.tempCalibrationIdInput.set('cal-1');
+    component.hrRefValueInput.set('72');
+    component.hrRefSourceInput.set('Manual');
+    component.adjudicationFinalValueInput.set('17');
+
+    request.mockResolvedValue({});
+    component.selectedSessionId = 'B';
+    await component.onSessionChange();
+
+    expect(component.rrObserverIdInput()).toBe('');
+    expect(component.rrRateInput()).toBe('');
+    expect(component.rrBreathCountInput()).toBe('');
+    expect(component.tempValueInput()).toBe('');
+    expect(component.tempCalibrationIdInput()).toBe('');
+    expect(component.hrRefValueInput()).toBe('');
+    expect(component.hrRefSourceInput()).toBe('');
+
+    component.referencesSignal.set([
+      { observation_id: 'r1', session_id: 'B', kind: 'rr_observer', observer_id: 'Obs-A', value: 16, unit: 'br/min', locked: true },
+      { observation_id: 'r2', session_id: 'B', kind: 'rr_observer', observer_id: 'Obs-B', value: 18, unit: 'br/min', locked: true },
+    ]);
+    TestBed.tick();
+    expect(component.adjudicationFinalValueInput()).toBe('17');
+
+    // Clearing user input must remain empty instead of immediately auto-refilling.
+    component.adjudicationFinalValueInput.set('');
+    TestBed.tick();
+    expect(component.adjudicationFinalValueInput()).toBe('');
+  });
+
+  it('includes barrier_type and distance_m when submitting IR temperature for d060_none', async () => {
+    component.selectedSessionId = 'A';
+    component.selectedSummary = { session_id: 'A', condition_id: 'd060_none', distance_m: 0.6, barrier_type: 'none' };
+    component.tempValueInput.set('36.8');
+    component.tempCalibrationIdInput.set('cal-060');
+    request.mockResolvedValue({ session_id: 'A', references: [] });
+
+    await component.submitTemperatureReference();
+
+    expect(request).toHaveBeenCalledWith(
+      '/api/sessions/A/references',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"barrier_type":"none"'),
+      }),
+    );
+    expect(request).toHaveBeenCalledWith(
+      '/api/sessions/A/references',
+      expect.objectContaining({
+        body: expect.stringContaining('"distance_m":0.6'),
+      }),
+    );
+  });
+
+  it('rejects invalid sign-off initials or blank trimmed operator name', async () => {
+    component.selectedSessionId = 'A';
+    component.signoff = { session_id: 'A', operator_name: '   ', initials: 'AA', validation_comment: '' };
+    expect(component.canSubmitSignoff()).toBe(false);
+    await component.saveSignoff();
+    expect(request).not.toHaveBeenCalled();
+
+    component.signoff = { session_id: 'A', operator_name: 'Alice', initials: 'A1', validation_comment: '' };
+    expect(component.canSubmitSignoff()).toBe(false);
+    await component.saveSignoff();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('resets compareSessionIdSignal when loadCompareSession fails and requires dialog before deleting', async () => {
+    request.mockRejectedValue(new Error('Compare unavailable'));
+    await component.loadCompareSession('B');
+    expect(component.compareSessionIdSignal()).toBe('');
+    expect(component.compareLoadingSignal()).toBe(false);
+
+    request.mockClear();
+    component.selectedSessionId = 'A';
+    (component as unknown as { dialog: null }).dialog = null;
+    await component.deleteSelectedSession();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('guards rerunAnalysis against concurrent double-clicks', async () => {
+    const gate = deferred<{ ok?: boolean }>();
+    request.mockImplementation((path: string) => {
+      if (path.endsWith('/analyse')) return gate.promise;
+      return Promise.resolve({ status: 'queued' });
+    });
+    component.selectedSessionId = 'A';
+    component.selectedSummary = { session_id: 'A', sandbox: false };
+
+    const first = component.rerunAnalysis();
+    const second = component.rerunAnalysis();
+    expect(component.analysisRunning()).toBe(true);
+
+    gate.resolve({ ok: true });
+    await first;
+    await second;
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(component.analysisRunning()).toBe(false);
+  });
+
+  it('omits synthetic barrier_type and distance_m fallbacks when metadata is absent', async () => {
+    component.selectedSessionId = 'A';
+    component.selectedSummary = { session_id: 'A', condition_id: 'd060_none' };
+    component.tempValueInput.set('36.6');
+    request.mockResolvedValue({ session_id: 'A', references: [] });
+
+    await component.submitTemperatureReference();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    const callInit = request.mock.calls[0][1] as { body: string };
+    const sent = JSON.parse(callInit.body) as Record<string, unknown>;
+    expect(sent['kind']).toBe('temperature');
+    expect(sent['value']).toBe(36.6);
+    expect(sent['barrier_type']).toBeUndefined();
+    expect(sent['distance_m']).toBeUndefined();
+  });
+
+  it('draws isolated points as dots and strokes only real connected line segments in report trend canvases', () => {
+    const strokeWidths: number[] = [];
+    const arcs: Array<{ x: number; y: number }> = [];
+    const fillCalls = vi.fn();
+    const makeCtx = () => {
+      const ctx = {
+        strokeStyle: '',
+        fillStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        font: '',
+        textAlign: '',
+        resetTransform: vi.fn(),
+        scale: vi.fn(),
+        clearRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        setLineDash: vi.fn(),
+        fillText: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        stroke: vi.fn(() => { strokeWidths.push(ctx.lineWidth); }),
+        arc: vi.fn((x: number, y: number) => { arcs.push({ x, y }); }),
+        fill: fillCalls,
+      };
+      return ctx;
+    };
+    const makeCanvas = () => ({
+      clientWidth: 200,
+      clientHeight: 100,
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => makeCtx()),
+    });
+
+    const exposed = component as unknown as {
+      hrReportCanvas: { nativeElement: unknown };
+      rrReportCanvas: { nativeElement: unknown };
+      drawReportTrends: () => void;
+    };
+    exposed.hrReportCanvas = { nativeElement: makeCanvas() };
+    exposed.rrReportCanvas = { nativeElement: makeCanvas() };
+
+    // Sparse series: HR has two isolated points [70, null, 74]; RR has segment + isolated tail [14, 16, null, 18]
+    component.sessionDataRows = [
+      { reported_hr: 70, reported_rr: 14 },
+      { reported_hr: null, reported_rr: 16 },
+      { reported_hr: 74, reported_rr: null },
+      { reported_hr: null, reported_rr: 18 },
+    ];
+    exposed.drawReportTrends();
+
+    // HR ([70, null, 74]): only gridline strokes (lineWidth 1), zero data strokes (lineWidth 2.5), two isolated dots.
+    // RR ([14, 16, null, 18]): one data stroke (lineWidth 2.5) for 14->16, plus one isolated dot for 18.
+    expect(strokeWidths.filter(w => w === 2.5)).toHaveLength(1);
+    expect(arcs).toHaveLength(3);
+    expect(fillCalls).toHaveBeenCalledTimes(3);
+  });
 });

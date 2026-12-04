@@ -11,10 +11,8 @@ from rvt_trainer.api.common import (
     nan_safe,
     read_json_if_exists as _read_json_if_exists,
 )
-from rvt_trainer.api.server import _ControlHandler as ControlHandler
 from rvt_trainer.constants import FEATURE_FLAGS, LIVE_EVENT_SCHEMA_VERSION, _iso_now
 from rvt_trainer.session.live_dashboard import _mock_live_payload
-from rvt_trainer.session.supervisor import SessionSupervisor
 
 SSE_DEADLINE_WARN_BEFORE_S = 60
 
@@ -103,4 +101,4 @@ def handle_sse_subscription(handler, session_id_hint: Optional[str] = None):
         return
 
 
-__all__ = ["ControlHandler", "SessionSupervisor", "SSE_DEADLINE_WARN_BEFORE_S", "handle_sse_subscription"]
+__all__ = ["SSE_DEADLINE_WARN_BEFORE_S", "handle_sse_subscription"]

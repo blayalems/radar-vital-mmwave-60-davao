@@ -13,7 +13,7 @@
 .advanced-card,
 .diagnostics-card {
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   padding: 16px;
   background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
@@ -39,7 +39,7 @@
 }
 
 .trend-actions mat-button-toggle-group {
-  border-radius: 18px;
+  border-radius: var(--rv-r2, 8px);
   overflow: hidden;
 }
 
@@ -59,11 +59,18 @@
   height: 320px;
   background: var(--md-sys-color-surface-container-lowest, #f8fafc);
   border: 1px solid var(--md-sys-color-outline-variant, #e2e8f0);
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   padding: 12px;
   box-sizing: border-box;
   overflow: hidden;
   contain: layout paint size;
+}
+
+.table-plot-container {
+  width: 100%;
+  min-height: 220px;
+  max-height: 360px;
+  overflow: auto;
 }
 
 .trend-legend {
@@ -89,9 +96,9 @@
   width: 28px;
 }
 
-.trend-line.current { border-top: 3px solid rgba(0, 164, 150, 0.95); }
-.trend-line.current.rr { border-top-color: rgba(97, 105, 198, 0.95); }
-.trend-line.ghost { border-top: 2px dashed rgba(100, 116, 139, 0.82); }
+.trend-line.current { border-top: 3px solid var(--rv-hr, #b62e63); }
+.trend-line.current.rr { border-top-color: var(--rv-rr, #0e7c72); }
+.trend-line.ghost { border-top: 2px dashed var(--md-sys-color-outline, #72777f); }
 
 .annotation-chips {
   display: flex;
@@ -120,6 +127,10 @@
   font-size: 0.82rem;
 }
 
+.bias-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
 .bias-row span,
 .empty-copy {
   color: var(--md-sys-color-on-surface-variant, #64748b);
@@ -134,7 +145,7 @@
 
 .bias-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--md-sys-color-primary, #0061a4), var(--md-sys-color-tertiary, #00a496));
+  background: var(--md-sys-color-primary, #36618e);
   border-radius: inherit;
 }
 
@@ -194,7 +205,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   padding: 10px 12px;
   font-size: 0.84rem;
 }

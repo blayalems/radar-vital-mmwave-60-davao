@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +10,7 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
 import { StateService } from '../../services/state.service';
 
 const CLIPBOARD_CLEAR_MS = 30_000;
+let activeClipboardClearTimer: number | null = null;
 
 @Component({
   selector: 'app-operator-handoff-dialog',
@@ -23,17 +24,6 @@ export class OperatorHandoffDialogComponent {
   private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject(MatDialogRef<OperatorHandoffDialogComponent>);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
-  private clipboardClearTimer: number | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.clipboardClearTimer !== null) {
-        window.clearTimeout(this.clipboardClearTimer);
-        this.clipboardClearTimer = null;
-      }
-    });
-  }
 
   protected readonly activeAlerts = computed(() => this.state.alertHistory().filter(alert => !alert.dismissed).slice(0, 6));
   protected readonly latestNotes = computed(() => {
@@ -97,18 +87,16 @@ export class OperatorHandoffDialogComponent {
   }
 
   exportJson(): void {
-    let href: string | null = null;
     try {
-      href = URL.createObjectURL(new Blob([JSON.stringify(this.handoffPayload(), null, 2)], { type: 'application/json' }));
+      const href = URL.createObjectURL(new Blob([JSON.stringify(this.handoffPayload(), null, 2)], { type: 'application/json' }));
       const anchor = document.createElement('a');
       anchor.href = href;
       anchor.download = `operator-handoff-${this.state.currentSessionId() || 'local'}.json`;
       anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
       this.snackBar.open('Operator handoff JSON exported.', 'Dismiss', { duration: 3000 });
     } catch (_) {
       this.snackBar.open('Handoff export failed. Try Print or copy a de-identified brief.', 'Dismiss', { duration: 6000 });
-    } finally {
-      if (href) URL.revokeObjectURL(href);
     }
   }
 
@@ -129,8 +117,12 @@ export class OperatorHandoffDialogComponent {
 
   private scheduleClipboardClear(expectedText: string): void {
     if (typeof window === 'undefined') return;
-    if (this.clipboardClearTimer !== null) window.clearTimeout(this.clipboardClearTimer);
-    this.clipboardClearTimer = window.setTimeout(async () => {
+    if (activeClipboardClearTimer !== null) {
+      window.clearTimeout(activeClipboardClearTimer);
+      activeClipboardClearTimer = null;
+    }
+    activeClipboardClearTimer = window.setTimeout(async () => {
+      activeClipboardClearTimer = null;
       try {
         if (navigator.clipboard?.readText) {
           const currentText = await navigator.clipboard.readText();

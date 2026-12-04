@@ -275,9 +275,9 @@ static inline float applyRawHrCorrection(float rawHrValue) {
 // LOGGING & OBSERVABILITY
 // =========================================================================
 #define LOG_MODE 1       // 1 = Enable CSV "DATA,..." logging
-#define FW_VERSION "v16.9.0"
+#define FW_VERSION "v16.10.0"
 #define SKETCH_VERSION_MAJOR 16
-#define SKETCH_VERSION_SUB 9
+#define SKETCH_VERSION_SUB 10
 #define SKETCH_VERSION_MOD 0
 
 #define DIAG_PLOTTER 0   // 1 = Enable live Serial Plotter DSP diagnostics, 0 = Off

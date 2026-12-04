@@ -36,8 +36,8 @@
         }
         <div class="snapshots-grid-container">
           @for (snap of ctx.sortedSnaps(); track snap.id; let first = $first; let last = $last) {
-            <mat-card class="snap-card" [attr.data-snapshot-id]="snap.id">
-              <mat-card-header class="snap-card-header-row">
+            <article class="snap-card" [attr.data-snapshot-id]="snap.id">
+              <header class="snap-card-header-row">
                 <strong>Frame Point: {{ snap.ts | date:'mediumTime' }}</strong>
                 <div class="snap-card-actions">
                   <button mat-icon-button type="button" (click)="ctx.moveSnap(snap.id, -1)" [disabled]="first" aria-label="Move snapshot earlier">
@@ -53,21 +53,22 @@
                     <mat-icon>close</mat-icon>
                   </button>
                 </div>
-              </mat-card-header>
-              <mat-card-content class="snap-card-metrics">
-                <div class="snap-mini-kpi"><span>Radar HR:</span><strong>{{ Math.round(snap.reported_hr) }} bpm</strong></div>
-                <div class="snap-mini-kpi"><span>Radar RR:</span><strong>{{ Math.round(snap.reported_rr) }} br/min</strong></div>
-                <div class="snap-mini-kpi"><span>BLE HR:</span><strong>{{ Math.round(snap.ble_hr) }} bpm</strong></div>
-                <div class="snap-mini-kpi"><span>Distance:</span><strong>{{ Math.round(snap.distance_cm) }} cm</strong></div>
+              </header>
+              <div class="snap-card-metrics">
+                <div class="snap-mini-kpi"><span>Radar HR:</span><strong>{{ snap.reported_hr ? Math.round(snap.reported_hr) + ' bpm' : '--' }}</strong></div>
+                <div class="snap-mini-kpi"><span>Radar RR:</span><strong>{{ snap.reported_rr ? Math.round(snap.reported_rr) + ' br/min' : '--' }}</strong></div>
+                <div class="snap-mini-kpi"><span>BLE HR:</span><strong>{{ snap.ble_hr ? Math.round(snap.ble_hr) + ' bpm' : '--' }}</strong></div>
+                <div class="snap-mini-kpi"><span>BLE RR:</span><strong>{{ snap.ble_rr ? Math.round(snap.ble_rr) + ' br/min' : '--' }}</strong></div>
+                <div class="snap-mini-kpi"><span>Distance:</span><strong>{{ snap.distance_cm ? Math.round(snap.distance_cm) + ' cm' : '--' }}</strong></div>
 
                 <div class="snap-notes-field">
                   <mat-form-field appearance="outline" class="form-field-full">
                     <mat-label>Snapshot Notes</mat-label>
-                    <input matInput [ngModel]="ctx.state.snapNotes()[snap.id]" (ngModelChange)="ctx.updateSnapNote(snap.id, $event)" placeholder="e.g. baseline check, cough event">
+                    <input matInput [ngModel]="ctx.state.snapNotes()[snap.id]" (ngModelChange)="ctx.updateSnapNote(snap.id, $event)" placeholder="Baseline check, cough event">
                   </mat-form-field>
                 </div>
-              </mat-card-content>
-            </mat-card>
+              </div>
+            </article>
           }
         </div>
       } @else {

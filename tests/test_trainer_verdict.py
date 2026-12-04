@@ -4,7 +4,7 @@ test_trainer_verdict.py
 Unit tests for _build_ml_readiness_verdict.
 
 Key constants (from monolith.py):
-  EXPECTED_RADAR_LOG_COLUMN_COUNT = 207
+  EXPECTED_RADAR_LOG_COLUMN_COUNT = 222
   ML_READY_MIN_HR_COVERAGE_PCT   = 50.0
   ML_READY_MIN_HR_MAE_BPM        = 8.0
   ML_READY_MIN_HR_BIAS_BPM       = 5.0
@@ -176,7 +176,7 @@ class TestVerdictFirmwareRejected:
         summary = _ready_summary()
         # Override fw_truthfulness with a wrong contract_length
         summary["fw_truthfulness"] = {
-            "contract_length": 100,   # not 207 → triggers firmware_rejected
+            "contract_length": 100,   # not 222 (or supported legacy 207/219) -> triggers firmware_rejected
             "critical_columns_ok": False,
             "module_version_valid": False,
             "version": "v14.0.0",

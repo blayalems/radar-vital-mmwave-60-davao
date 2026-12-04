@@ -30,9 +30,11 @@
           <span>{{ command.group }}</span>
         </span>
       </button>
-      <button mat-icon-button type="button" class="pin-cmd-btn" (click)="togglePin($event, command.id)" [attr.aria-label]="pinning.isPinned(command.id) ? 'Unpin command' : 'Pin command'" [color]="pinning.isPinned(command.id) ? 'primary' : undefined">
-        <mat-icon>{{ pinning.isPinned(command.id) ? 'keep' : 'keep_off' }}</mat-icon>
-      </button>
+      @if (canPin(command.id)) {
+        <button mat-icon-button type="button" class="pin-cmd-btn" (click)="togglePin($event, command.id)" [attr.aria-label]="pinning.isPinned(command.id) ? 'Unpin command' : 'Pin command'" [color]="pinning.isPinned(command.id) ? 'primary' : undefined">
+          <mat-icon>{{ pinning.isPinned(command.id) ? 'keep' : 'keep_off' }}</mat-icon>
+        </button>
+      }
     </div>
     }
   </mat-nav-list>

@@ -59,3 +59,7 @@
 .report-issue-actions mat-spinner {
   flex-shrink: 0;
 }
+
+mat-hint[align='end'] {
+  font-variant-numeric: tabular-nums;
+}

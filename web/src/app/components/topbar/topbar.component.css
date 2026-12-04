@@ -32,12 +32,11 @@
 }
 
 :host .crumb-eyebrow {
-  /* v17 eyebrow is muted, not primary-tinted. */
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 :host .crumb-title {
@@ -101,17 +100,11 @@
 }
 
 :host .mode-badge .status-dot {
-  animation: rvt-dot-pulse 2s ease-in-out infinite;
   background: currentColor;
   border-radius: 50%;
   flex: 0 0 8px;
   height: 8px;
   width: 8px;
-}
-
-@keyframes rvt-dot-pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 40%, transparent); }
-  50% { opacity: 0.8; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent); }
 }
 
 :host .mode-badge .material-symbols-rounded {
@@ -154,6 +147,7 @@
 }
 :host .conn-retry-countdown {
   font-family: var(--rvt-mono-font, "JetBrains Mono", monospace);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-error);
   white-space: nowrap;
 }
@@ -266,13 +260,31 @@
   }
 }
 
+@media (min-width: 761px) and (max-width: 1023px) {
+  :host-context(body[data-view] .app) .topbar-status {
+    display: flex !important;
+  }
+}
+
+@media (max-width: 600px) {
+  :host-context(body[data-view]) .topbar:has(.conn-retry-info) {
+    flex-wrap: wrap !important;
+  }
+
+  :host .crumbs {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  :host .conn-retry-info {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 420px) {
   :host .crumb-title {
     font-size: 1.15rem;
-  }
-
-  :host .mode-badge {
-    display: none;
   }
 }
 
@@ -346,6 +358,7 @@
 }
 .topbar .status-pill.mode-badge .status-sub {
   font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-500, #64748b);
 }
 .topbar .status-pill .status-separator {

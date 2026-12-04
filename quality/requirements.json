@@ -2,8 +2,8 @@
   "$schema": "./schemas/requirements.schema.json",
   "schema_version": "rvt-qms-requirements-v1",
   "register_id": "RVT-QMS-REG-002",
-  "register_revision": "R20",
-  "effective_product_version": "16.9.0",
+  "register_revision": "R21",
+  "effective_product_version": "16.10.0",
   "status": "active",
   "owner_role": "quality_manager",
   "requirements": [
@@ -514,7 +514,8 @@
       "title": "Generated dashboard integrity",
       "statement": "The Angular source shall remain authoritative and the committed monolith and native web bundle shall be reproducible from it.",
       "source_refs": [
-        "AGENTS.md#file-touching-rules"
+        "AGENTS.md#file-touching-rules",
+        "docs/DESIGN.md"
       ],
       "category": "frontend",
       "risk_class": "high",
@@ -522,6 +523,7 @@
       "status": "active",
       "implementation_paths": [
         "web/src",
+        "docs/DESIGN.md",
         "scripts/build-angular.mjs",
         "scripts/check-roundtrip.mjs"
       ],
@@ -534,6 +536,11 @@
         {
           "path": "tests/test_v12_static_contract.py",
           "selector": "test_dashboard_pwa_contract",
+          "kind": "automated_test"
+        },
+        {
+          "path": "tests/test_frontend_component_boundaries.py",
+          "selector": "test_extracted_live_presentation_sources_stay_below_400_lines",
           "kind": "automated_test"
         },
         {

@@ -26,11 +26,15 @@ export class TelemetryService {
   private browserOnline = typeof navigator === 'undefined' || navigator.onLine;
   private transportGeneration = 0;
   private httpPollFailures = 0;
+  private initialHydrationInFlight = false;
   private demoT = 0;
+  private previousLocked = untracked(() => this.auth.isLocked());
+  private previousPaused = untracked(() => this.state.paused());
+  private handledAuthUnlock = false;
   private readonly alertCooldownUntil = new Map<string, number>();
   private readonly handleBrowserOffline = () => this.onBrowserOffline();
   private readonly handleBrowserOnline = () => this.onBrowserOnline();
-  private readonly handleOperatorAuthenticated = () => this.reconnect();
+  private readonly handleOperatorAuthenticated = () => this.onOperatorAuthenticated();
   /** Epoch ms of the next scheduled SSE reconnect attempt (null when connected). */
   readonly nextRetryAtMs = this.sseDriver.nextRetryAtMs;
 
@@ -48,27 +52,60 @@ export class TelemetryService {
     effect(() => {
       const simulating = this.state.demoSourceActive();
       const isLocked = this.auth.isLocked();
+      const wasLocked = this.previousLocked;
+      this.previousLocked = isLocked;
+
       if (isLocked) {
+        this.handledAuthUnlock = false;
         this.stopSse();
         this.clearPollTimer();
       } else if (simulating) {
+        this.handledAuthUnlock = false;
         this.stopSse();
         this.scheduleNextPoll(0);
       } else if (this.running) {
+        if (wasLocked && this.handledAuthUnlock) {
+          this.handledAuthUnlock = false;
+          return;
+        }
+        this.handledAuthUnlock = false;
         this.stopSse();
         this.clearPollTimer();
         untracked(() => {
           void this.api.detectControlMode().then(() => {
+            if (!this.running || this.auth.isLocked() || this.state.demoSourceActive()) return;
             this.scheduleNextPoll(0);
             this.startSse();
           });
         });
       }
     });
+    effect(() => {
+      const paused = this.state.paused();
+      const wasPaused = this.previousPaused;
+      this.previousPaused = paused;
+      if (wasPaused && !paused && this.running && !this.auth.isLocked()) {
+        untracked(() => {
+          if (this.state.demoSourceActive() || !this.sseDriver.isConnected()) {
+            this.scheduleNextPoll(0);
+          }
+        });
+      }
+    });
+  }
+
+  private onOperatorAuthenticated(): void {
+    if (this.previousLocked) {
+      this.handledAuthUnlock = true;
+    }
+    this.reconnect();
   }
 
   start() {
     this.running = true;
+    if (this.auth.isLocked()) {
+      return;
+    }
     if (!this.browserOnline && !this.state.demoSourceActive()) {
       this.markLiveTransportOffline();
       return;
@@ -78,6 +115,11 @@ export class TelemetryService {
   }
 
   reconnect(): void {
+    if (this.auth.isLocked()) {
+      this.stopSse();
+      this.clearPollTimer();
+      return;
+    }
     if (!this.browserOnline && !this.state.demoSourceActive()) {
       this.markLiveTransportOffline();
       return;
@@ -140,20 +182,16 @@ export class TelemetryService {
       const payload = await this.api.request<Partial<LivePayload>>(`${path}?t=${Date.now()}`);
       if (!this.browserOnline || transportGeneration !== this.transportGeneration) return;
       const latency = Date.now() - startMs;
-      if (!this.applyLivePayload(payload)) {
+      const pollDelayMs = this.applyHttpLiveSnapshot(payload, latency);
+      if (pollDelayMs === null) {
         throw new Error('live payload missing telemetry fields');
       }
       this.httpPollFailures = 0;
-      this.state.ctlStatus.update((s) => ({ ...(s ?? { ok: true }), ok: true, latency }));
-      this.scheduleNextPoll(500);
+      this.scheduleNextPoll(pollDelayMs);
     } catch (error: unknown) {
       if (!this.browserOnline || transportGeneration !== this.transportGeneration) return;
       if (error instanceof ApiRequestError && error.status === 401) {
-        this.stopSse();
-        this.clearPollTimer();
-        this.state.telemetryStale.set(true);
-        this.sourceMode.markAuthenticationRequired();
-        this.auth.lock?.();
+        this.handleUnauthorizedPoll();
         return;
       }
       const message = error instanceof Error ? error.message : 'poll failed';
@@ -203,6 +241,80 @@ export class TelemetryService {
     }
   }
 
+  private async hydrateInitialPayload(): Promise<void> {
+    if (
+      this.initialHydrationInFlight ||
+      !this.running ||
+      !this.browserOnline ||
+      this.auth.isLocked() ||
+      this.state.demoSourceActive() ||
+      this.state.lastPayload()
+    ) {
+      return;
+    }
+    const transportGeneration = this.transportGeneration;
+    this.initialHydrationInFlight = true;
+    try {
+      const startMs = Date.now();
+      const payload = await this.api.request<Partial<LivePayload>>(`/api/session/current/live_dashboard.json?t=${Date.now()}`);
+      if (
+        !this.running ||
+        !this.browserOnline ||
+        this.auth.isLocked() ||
+        this.state.demoSourceActive() ||
+        transportGeneration !== this.transportGeneration ||
+        this.state.lastPayload()
+      ) {
+        return;
+      }
+      this.applyHttpLiveSnapshot(payload, Date.now() - startMs);
+    } catch (error: unknown) {
+      if (!this.browserOnline || transportGeneration !== this.transportGeneration) return;
+      if (error instanceof ApiRequestError && error.status === 401) {
+        this.handleUnauthorizedPoll();
+      }
+    } finally {
+      this.initialHydrationInFlight = false;
+    }
+  }
+
+  private applyHttpLiveSnapshot(payload: Partial<LivePayload>, latency: number): number | null {
+    if (!this.applyLivePayload(payload)) return null;
+    const meta = (payload?.meta && typeof payload.meta === 'object' ? payload.meta : {}) as Record<string, unknown>;
+    const payloadStatus = String(meta['status'] || '').toLowerCase();
+    const isIdlePayload =
+      meta['active'] === false ||
+      ['idle', 'waiting', 'stopped', 'complete', 'completed', 'analysis complete'].includes(payloadStatus) ||
+      payloadStatus.startsWith('stopped ');
+    if (isIdlePayload) {
+      this.state.ctlStatus.update((s) => ({
+        ...(s ?? { ok: true }),
+        ok: true,
+        latency,
+        error: undefined,
+        last_poll_reason: undefined,
+        last_stop_reason: String(meta['note'] || 'No active telemetry session')
+      }));
+      return 1000;
+    }
+    this.state.ctlStatus.update((s) => ({
+      ...(s ?? { ok: true }),
+      ok: true,
+      latency,
+      error: undefined,
+      last_poll_reason: payloadStatus === 'starting' ? 'No active telemetry payload yet' : undefined
+    }));
+    return 500;
+  }
+
+  private handleUnauthorizedPoll(): void {
+    this.stopSse();
+    this.clearPollTimer();
+    this.state.telemetryStale.set(true);
+    this.sourceMode.markAuthenticationRequired();
+    this.auth.lock?.();
+  }
+
   private async startSse(): Promise<void> {
     // Tauri keeps browser CSP at connect-src 'self'. EventSource bypasses the
     // HttpClient interceptor, so the native shell uses origin-pinned polling.
@@ -243,6 +355,9 @@ export class TelemetryService {
       case 'open':
         console.log('SSE connection successfully opened.');
         this.clearPollTimer();
+        if (!this.state.lastPayload()) {
+          void this.hydrateInitialPayload();
+        }
         return;
       case 'live':
         try {
@@ -508,7 +623,7 @@ export class TelemetryService {
         schema_warning_count: 0,
         reconnect_attempts: 0,
         funnel_survival_pct: 100,
-        fw_truthfulness: { version: 'v16.9.0-demo', module_version_valid: true },
+        fw_truthfulness: { version: 'v16.10.0-demo', module_version_valid: true },
         gate_audit: { hr_eval_bins: 120, rr_eval_bins: 120 },
         hr_gate_reason_histogram: { OK: 120 },
         rr_gate_reason_histogram: { OK: 120 },
@@ -546,7 +661,7 @@ export class TelemetryService {
     if (inactiveStatus || normalized.meta['active'] === false) {
       this.state.sessionActive.set(false);
       this.state.currentSessionId.set(null);
-    } else if (payloadSessionId && ['running', 'active', 'recording'].includes(payloadStatus)) {
+    } else if (payloadSessionId && (normalized.meta['active'] === true || ['running', 'active', 'recording', 'starting', 'collecting'].includes(payloadStatus))) {
       this.state.sessionActive.set(true);
       this.state.currentSessionId.set(payloadSessionId);
     }

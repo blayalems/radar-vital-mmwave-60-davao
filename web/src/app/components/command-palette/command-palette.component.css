@@ -21,7 +21,7 @@ mat-dialog-actions {
   max-height: none !important;
   min-height: 0;
   width: 100%;
-  padding-top: 14px;
+  padding-top: 18px !important;
 }
 
 .palette-content mat-nav-list {
@@ -80,7 +80,9 @@ mat-dialog-actions {
   background: var(--md-sys-color-surface-container-high);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 6px;
-  font: inherit;
+  font-family: var(--rvt-mono-font, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
   padding: 3px 6px;
 }
 

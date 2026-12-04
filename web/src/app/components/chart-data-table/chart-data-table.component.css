@@ -2,7 +2,7 @@
   overflow: auto;
   max-height: 340px;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 18%, transparent);
-  border-radius: 16px;
+  border-radius: var(--rv-r2, 8px);
 }
 
 table {

@@ -28,8 +28,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
-import { IssueReportService, IssueReport } from '../../services/issue-report.service';
+import { IssueReportService } from '../../services/issue-report.service';
 import {
   ReportPreviewDialogComponent,
   ReportPreviewDialogData,
@@ -48,6 +49,7 @@ import {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
+    MatSnackBarModule,
   ],
   templateUrl: './report-issue-card.component.html',
   styleUrl: './report-issue-card.component.css',
@@ -56,6 +58,7 @@ import {
 export class ReportIssueCardComponent {
   protected readonly issueReport = inject(IssueReportService);
   private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
 
   protected readonly userText = signal('');
   protected readonly busy = signal(false);
@@ -69,32 +72,44 @@ export class ReportIssueCardComponent {
   }
 
   protected async previewReport(): Promise<void> {
+    if (this.busy()) return;
     this.busy.set(true);
-    let report: IssueReport;
     try {
-      report = await this.issueReport.buildReport();
+      const report = await this.issueReport.buildReport();
+      this.dialog.open<ReportPreviewDialogComponent, ReportPreviewDialogData>(
+        ReportPreviewDialogComponent,
+        {
+          panelClass: 'm3-dialog-panel',
+          data: {
+            report,
+            diagnosticsEnabled: this.issueReport.diagnosticsEnabled(),
+          } satisfies ReportPreviewDialogData,
+        },
+      );
+    } catch (error: unknown) {
+      this.snackBar.open(
+        error instanceof Error ? error.message : 'Unable to build report preview.',
+        'Dismiss',
+        { duration: 4000 },
+      );
     } finally {
       this.busy.set(false);
     }
-
-    this.dialog.open<ReportPreviewDialogComponent, ReportPreviewDialogData>(
-      ReportPreviewDialogComponent,
-      {
-        panelClass: 'm3-dialog-panel',
-        data: {
-          report,
-          diagnosticsEnabled: this.issueReport.diagnosticsEnabled(),
-        } satisfies ReportPreviewDialogData,
-      },
-    );
   }
 
   protected async openIssue(): Promise<void> {
+    if (this.busy()) return;
     this.busy.set(true);
     try {
       const report = await this.issueReport.buildReport();
       const url = this.issueReport.buildIssueUrl(report, this.userText() || undefined);
       await this.issueReport.openReport(url);
+    } catch (error: unknown) {
+      this.snackBar.open(
+        error instanceof Error ? error.message : 'Unable to open GitHub issue report.',
+        'Dismiss',
+        { duration: 4000 },
+      );
     } finally {
       this.busy.set(false);
     }

@@ -85,8 +85,53 @@ def test_cors_preflight_allows_operator_auth_header(tmp_path: Path):
         allowed_headers = response.headers.get("Access-Control-Allow-Headers", "")
         assert "X-RVT-Auth" in allowed_headers
         assert "Content-Type" in allowed_headers
+        assert "Authorization" not in allowed_headers
     finally:
         server.stop()
+
+
+def test_cors_preflight_allows_session_file_downloads_without_authorization(tmp_path: Path):
+    sessions = tmp_path / "sessions"
+    (sessions / "SESSION-01").mkdir(parents=True)
+    server = _ControlServer("127.0.0.1", 0, str(sessions), bind_mode="local", mock=True, cors_origin="http://allowed.com")
+    server.start()
+    base = f"http://127.0.0.1:{server.httpd.server_port}"
+    try:
+        response = _request_raw(base, "/api/sessions/SESSION-01/files/radar.csv", method="OPTIONS", headers={
+            "Origin": "http://allowed.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "X-RVT-Auth",
+        })
+        assert response.status == 204
+        allowed_headers = [h.strip() for h in (response.headers.get("Access-Control-Allow-Headers") or "").split(",")]
+        assert "X-RVT-Auth" in allowed_headers
+        assert "Authorization" not in allowed_headers
+    finally:
+        server.stop()
+
+
+def test_lan_non_loopback_peer_requires_pairing_token_for_discovery():
+    handler = object.__new__(_ControlHandler)
+    handler.command = "GET"
+    handler.path = "/api/server-info"
+    handler.headers = {}
+    handler.client_address = ("192.168.1.44", 54321)
+    responses = []
+    handler._send_json = lambda status, payload, **_kwargs: responses.append((status, payload))  # type: ignore[method-assign]
+    handler.server = SimpleNamespace(
+        sessions_root="unused",
+        bind_mode="lan",
+        operator_sessions={},
+        sse_tokens={},
+        auth_tokens={"lan-pair-token"},
+    )
+
+    assert handler._require_control_auth() is False
+    assert responses[-1][0] == 401
+    assert responses[-1][1]["error"]["code"] == "UNAUTHORIZED"
+
+    handler.headers = {"X-RVT-Auth": "lan-pair-token"}
+    assert handler._require_control_auth() is True
 
 
 def test_lan_sensitive_reads_require_token_and_public_shell_remains_available(tmp_path: Path):
@@ -276,10 +321,10 @@ def test_api_version_additive_product_and_schema_fields(tmp_path: Path):
     try:
         status, payload = _request(base, "/api/version")
         assert status == 200
-        assert payload["trainer"] == "16.9.0"
-        assert payload["dashboard"] == "16.9.0"
-        assert payload["product_version"] == "16.9.0"
-        assert payload["firmware_expected"] == "v16.9.0"
+        assert payload["trainer"] == "16.10.0"
+        assert payload["dashboard"] == "16.10.0"
+        assert payload["product_version"] == "16.10.0"
+        assert payload["firmware_expected"] == "v16.10.0"
         expected_schema_versions = {
             "control_api": "rvt-control-api-v12.0",
             "session_notes": "rvt-session-notes-v12.0",

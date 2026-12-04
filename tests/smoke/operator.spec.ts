@@ -166,6 +166,9 @@ test.describe('Operator profile and lock system', () => {
     await createOperatorAndWait(page, 'Create and switch');
     await expect(page.locator('app-switch-operator-dialog')).not.toBeVisible();
     await expect(page.locator('.operator-badge .status-txt')).toHaveText('John Connor');
+    await expect(page.locator('app-recovery-code-dialog')).toBeVisible();
+    await page.locator('app-recovery-code-dialog button', { hasText: /I saved my recovery code/i }).click();
+    await expect(page.locator('app-recovery-code-dialog')).not.toBeVisible();
 
     // 3. Lock profile
     await clickConsoleAction(page, 'Lock profile');

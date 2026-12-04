@@ -58,18 +58,20 @@
       <p class="intro">Create a profile for another authorized operator.</p>
       <mat-form-field appearance="outline">
         <mat-label>Display name</mat-label>
-        <input matInput [value]="displayName" (input)="displayName = inputValue($event)" autocomplete="off">
+        <input matInput [value]="displayName" (input)="updateDisplayName($event)" minlength="3" [attr.maxlength]="displayNameMaxLength" autocomplete="off">
+        <mat-hint>3–64 characters</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Initials</mat-label>
-        <input matInput [value]="initials" (input)="initials = inputValue($event)" autocomplete="off">
+        <input matInput [value]="initials" (input)="updateInitials($event)" minlength="2" [attr.maxlength]="initialsMaxLength" autocomplete="off" style="text-transform: uppercase;">
+        <mat-hint>2–5 letters</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>6-digit PIN</mat-label>
-        <input matInput [value]="pin" (input)="pin = inputValue($event)" type="password" inputmode="numeric" autocomplete="new-password">
+        <input matInput [value]="pin" (input)="updatePin($event)" [attr.maxlength]="pinMaxLength" type="password" inputmode="numeric" autocomplete="new-password">
       </mat-form-field>
       @if (auth.loginError()) {
-      <p class="error-text">{{ auth.loginError() }}</p>
+      <p class="error-text" role="alert">{{ auth.loginError() }}</p>
       }
     </div>
     }

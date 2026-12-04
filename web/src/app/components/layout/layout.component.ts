@@ -31,6 +31,7 @@ import { AuthService } from '../../services/auth.service';
 import { SwitchOperatorDialogComponent } from '../switch-operator-dialog/switch-operator-dialog.component';
 import { PRODUCT_VERSION_SHORT } from '../../services/app-meta';
 import { SourceModeService } from '../../services/source-mode.service';
+import { TelemetryService } from '../../services/telemetry.service';
 
 @Component({
   selector: 'app-layout',
@@ -64,6 +65,7 @@ export class LayoutComponent implements OnInit {
   protected readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
   private readonly sourceMode = inject(SourceModeService);
+  private readonly telemetry = inject(TelemetryService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -149,6 +151,8 @@ export class LayoutComponent implements OnInit {
 
     effect(() => {
       const active = this.state.sessionActive();
+      const paused = this.state.paused();
+      const demo = this.state.demoSourceActive();
       const payload = this.state.lastPayload();
 
       if (this.staleTimer) {
@@ -156,14 +160,22 @@ export class LayoutComponent implements OnInit {
         this.staleTimer = null;
       }
 
-      if (!active) {
+      if (!active || paused || demo) {
+        this.isStaleBannerVisible.set(false);
+        return;
+      }
+
+      // Trigger signal dependency on live frames while keeping idle timeout armed when paused/demo are off.
+      if (payload === null && !active) {
         this.isStaleBannerVisible.set(false);
         return;
       }
 
       this.isStaleBannerVisible.set(false);
       this.staleTimer = setTimeout(() => {
-        this.isStaleBannerVisible.set(true);
+        if (this.state.sessionActive() && !this.state.paused() && !this.state.demoSourceActive()) {
+          this.isStaleBannerVisible.set(true);
+        }
       }, 30000);
     });
   }
@@ -208,6 +220,9 @@ export class LayoutComponent implements OnInit {
   }
 
   openPalette() {
+    if (this.dialog.openDialogs.some(ref => ref.componentInstance instanceof CommandPaletteComponent)) {
+      return;
+    }
     this.state.triggerHaptic('tap');
     this.dialog.open(CommandPaletteComponent, {
       autoFocus: 'input',
@@ -222,7 +237,8 @@ export class LayoutComponent implements OnInit {
     this.sourceMode.clearLocalSimulation();
     this.state.triggerHaptic('tap');
     void this.api.detectControlMode();
-    this.snackBar.open('Leaving demo mode - reconnecting to trainer...', 'Dismiss', { duration: 3000 });
+    this.telemetry.reconnect();
+    this.snackBar.open('Leaving demo mode: reconnecting to trainer...', 'Dismiss', { duration: 3000 });
   }
 
   lockProfile(): void {
@@ -231,6 +247,9 @@ export class LayoutComponent implements OnInit {
   }
 
   switchOperator(): void {
+    if (this.dialog.openDialogs.some(ref => ref.componentInstance instanceof SwitchOperatorDialogComponent)) {
+      return;
+    }
     this.dialog.open(SwitchOperatorDialogComponent, {
       width: '440px',
       maxWidth: '90vw',
@@ -243,7 +262,7 @@ export class LayoutComponent implements OnInit {
     if (this.auth.isLocked()) return;
     if (event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"]')) {
+    if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="menu"], [role="listbox"]')) {
       return;
     }
     const key = event.key.toLowerCase();
@@ -288,6 +307,9 @@ export class LayoutComponent implements OnInit {
     if (primaryModifier && !event.altKey && key === 'k') {
       event.preventDefault();
       this.openPalette();
+      return;
+    }
+    if (!primaryModifier && !event.altKey && this.dialog.openDialogs.length > 0) {
       return;
     }
     if (plainKey && key === '/') {
@@ -350,11 +372,16 @@ export class LayoutComponent implements OnInit {
         );
         return;
       }
+      if (!enabled) {
+        this.sourceMode.clearLocalSimulation();
+        void this.api.detectControlMode();
+        this.telemetry.reconnect();
+      }
       this.state.triggerHaptic('tap');
       this.snackBar.open(
         enabled
-          ? 'Demo mode on — simulated vitals only.'
-          : 'Demo mode off. Reconnect from Settings if telemetry stays stale.',
+          ? 'Demo mode on: simulated vitals only.'
+          : 'Demo mode off. Reconnecting to trainer...',
         'Dismiss',
         { duration: 3500 }
       );
@@ -470,6 +497,9 @@ export class LayoutComponent implements OnInit {
   }
 
   openShortcuts() {
+    if (this.dialog.openDialogs.some(ref => ref.componentInstance instanceof KeyboardShortcutsDialogComponent)) {
+      return;
+    }
     this.state.triggerHaptic('tap');
     this.dialog.open(KeyboardShortcutsDialogComponent, {
       restoreFocus: true,
@@ -478,6 +508,9 @@ export class LayoutComponent implements OnInit {
   }
 
   private openAlerts(): void {
+    if (this.dialog.openDialogs.some(ref => ref.componentInstance instanceof AlertsDialogComponent)) {
+      return;
+    }
     this.state.triggerHaptic('tap');
     this.dialog.open(AlertsDialogComponent, {
       maxWidth: 'calc(100vw - 24px)',
@@ -494,7 +527,7 @@ export class LayoutComponent implements OnInit {
     anchor.href = href;
     anchor.download = `rvt_payload_${Date.now()}.json`;
     anchor.click();
-    URL.revokeObjectURL(href);
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     this.state.triggerHaptic('success');
   }
 

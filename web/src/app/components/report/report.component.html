@@ -32,7 +32,7 @@
     <mat-card class="verdict-hero-card" [attr.data-verdict]="reportVerdictSignal()">
       <div class="verdict-banner-inner">
         <div class="verdict-meta">
-          <span class="eyebrow">Analysis Readiness Outcome</span>
+          <span class="verdict-kicker">Analysis readiness outcome</span>
           <h2>{{ outcomeTitleSignal() }}</h2>
           <p>{{ outcomeDescriptionSignal() }}</p>
         </div>
@@ -172,7 +172,7 @@
               <mat-icon>description</mat-icon>
               {{ selectedSummarySignal()?.sandbox ? 'Export Demo Summary' : 'Export Thesis HTML' }}
             </button>
-            <button mat-flat-button color="primary" (click)="downloadSessionCsv()" [disabled]="sessionDataRowsSignal().length === 0" class="mat-tonal-button">
+            <button mat-flat-button color="primary" (click)="downloadSessionCsv()" [disabled]="!selectedSessionIdSignal() || (selectedSummarySignal()?.sandbox && sessionDataRowsSignal().length === 0)" class="mat-tonal-button">
               <mat-icon>table_view</mat-icon>
               Export Recorded CSV
             </button>
@@ -208,7 +208,7 @@
           <textarea matInput [ngModel]="signoffSignal().validation_comment" (ngModelChange)="patchSignoff({ validation_comment: $event })" maxlength="500" rows="3"></textarea>
           <mat-hint align="end">{{ (signoffSignal().validation_comment || '').length }} / 500</mat-hint>
         </mat-form-field>
-        <button mat-flat-button type="button" (click)="saveSignoff()" [disabled]="!signoffSignal().operator_name || (signoffSignal().initials || '').length < 2">
+        <button mat-flat-button type="button" (click)="saveSignoff()" [disabled]="!canSubmitSignoff()">
           <mat-icon>draw</mat-icon>Record sign-off
         </button>
       </mat-card-content>
@@ -295,14 +295,23 @@
               <div class="adjudication-stats">
                 <span>|RR₁ - RR₂|: <strong>{{ rrObserverSummary().discrepancyBpm ?? '--' }} br/min</strong></span>
                 <span class="discrepancy-badge" [class.warn]="rrObserverSummary().exceedsDiscrepancyThreshold">
-                  {{ rrObserverSummary().exceedsDiscrepancyThreshold ? 'Exceeds 1.0 br/min — rationale required' : 'Within 1.0 br/min agreement' }}
+                  {{ rrObserverSummary().exceedsDiscrepancyThreshold ? 'Exceeds 1.0 br/min: rationale required' : 'Within 1.0 br/min agreement' }}
                 </span>
                 @if (rrObserverSummary().adjudicatedFinalValue !== null) {
                   <span class="locked-final-badge">Final locked RR: {{ rrObserverSummary().adjudicatedFinalValue }} br/min</span>
                 }
               </div>
 
-              @if (rrObserverSummary().adjudicatedFinalValue === null) {
+              @if (rrObserverSummary().adjudicatedFinalValue !== null) {
+                <div class="adjudicated-lock-details">
+                  @if (rrObserverSummary().adjudicatedRationale) {
+                    <p class="adjudicated-rationale-text">Rationale: {{ rrObserverSummary().adjudicatedRationale }}</p>
+                  }
+                  @if (rrObserverSummary().adjudicatedAt) {
+                    <small class="adjudicated-at-text">Locked {{ rrObserverSummary().adjudicatedAt | date:'medium' }}</small>
+                  }
+                </div>
+              } @else {
                 <div class="adjudication-form">
                   <mat-form-field appearance="outline">
                     <mat-label>Final RR (br/min)</mat-label>
@@ -385,7 +394,7 @@
           <button mat-flat-button type="button" (click)="refreshAnalysisStatus()" [disabled]="analysisStatusLoading()" class="mat-tonal-button">
             <mat-icon>{{ analysisStatusLoading() ? 'sync' : 'refresh' }}</mat-icon>{{ analysisStatusLoading() ? 'Refreshing...' : 'Refresh status' }}
           </button>
-          <button mat-flat-button type="button" (click)="rerunAnalysis()" [disabled]="selectedSummarySignal()?.sandbox"><mat-icon>play_arrow</mat-icon>Run analysis</button>
+          <button mat-flat-button type="button" (click)="rerunAnalysis()" [disabled]="selectedSummarySignal()?.sandbox || analysisRunning()"><mat-icon>play_arrow</mat-icon>{{ analysisRunning() ? 'Starting...' : 'Run analysis' }}</button>
         </div>
       </mat-card-content>
     </mat-card>
@@ -545,7 +554,7 @@
       <mat-card-content>
         <mat-form-field appearance="outline" class="form-field-full">
           <mat-label>Session tags</mat-label>
-          <input matInput [ngModel]="sessionTagsInputSignal()" (ngModelChange)="sessionTagsInputSignal.set($event)" placeholder="e.g. stable, cardboard, review">
+          <input matInput [ngModel]="sessionTagsInputSignal()" (ngModelChange)="sessionTagsInputSignal.set($event)" placeholder="stable, cardboard, review">
           <mat-hint>Comma-separated, operator-facing labels only.</mat-hint>
         </mat-form-field>
         <div class="notes-action-row">
@@ -674,9 +683,9 @@
     }
   </div>
   } @else {
-    <mat-card class="report-empty-state premium-card" role="status">
+    <mat-card class="report-empty-state" role="status">
       <mat-card-content>
-        <mat-icon class="empty-icon animate-pulse" aria-hidden="true">
+        <mat-icon class="empty-icon" aria-hidden="true">
           {{ sessionsErrorSignal() ? 'cloud_off' : 'history_toggle_off' }}
         </mat-icon>
         <h3>{{ sessionsErrorSignal() ? 'Report history unavailable' : 'No telemetry sessions found' }}</h3>

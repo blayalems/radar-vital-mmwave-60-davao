@@ -19,7 +19,9 @@
       (keydown.enter)="openSettings()"
       (keydown.space)="openSettings()">
       <span class="status-dot dot"></span>
-      <span class="material-symbols-rounded" id="statusPillIcon">{{ statusIcon() }}</span>
+      @if (statusIcon()) {
+        <span class="material-symbols-rounded" id="statusPillIcon" aria-hidden="true">{{ statusIcon() }}</span>
+      }
       <span class="status-txt">{{ statusLabel() }}</span>
       <span class="status-separator" aria-hidden="true">·</span>
       <span class="status-sub">{{ statusSub() }}</span>
@@ -58,9 +60,14 @@
       <mat-icon>more_vert</mat-icon>
     </button>
     <mat-menu #mobileActionsMenu="matMenu" xPosition="before" yPosition="below" aria-label="More console actions menu">
-      <button mat-menu-item type="button" (click)="openPalette()"><mat-icon>search</mat-icon><span>Search commands</span></button>
-      <button mat-menu-item type="button" disabled><mat-icon>dns</mat-icon><span>{{ serverLifecycle.statusLabel() }}</span></button>
-      <button mat-menu-item type="button" disabled><mat-icon>{{ statusIcon() }}</mat-icon><span>{{ statusLabel() }} · {{ statusSub() }}</span></button>
+      <button mat-menu-item type="button" (click)="openPalette()"><mat-icon aria-hidden="true">search</mat-icon><span>Search commands</span></button>
+      <button mat-menu-item type="button" disabled><mat-icon aria-hidden="true">dns</mat-icon><span>{{ serverLifecycle.statusLabel() }}</span></button>
+      <button mat-menu-item type="button" disabled>
+        @if (statusIcon()) {
+          <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>
+        }
+        <span>{{ statusLabel() }} · {{ statusSub() }}</span>
+      </button>
       <button mat-menu-item type="button" disabled><mat-icon>person</mat-icon><span>{{ state.setup().operator_label || 'Operator A' }} · {{ state.setup().station_label || 'Lab · Station 3' }}</span></button>
       @if (state.ctlStatus()?.ok === false) {
         <button mat-menu-item type="button" (click)="manualReconnect()"><mat-icon>refresh</mat-icon><span>Retry trainer connection</span></button>

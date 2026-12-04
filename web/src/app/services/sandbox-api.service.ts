@@ -57,6 +57,7 @@ const SANDBOX_CONFIRMATORY_CONDITIONS = [
 })
 export class SandboxApiService {
   private readonly sessionStore = inject(SessionStore);
+  private readonly sandboxAnnotations = new Map<string, { updated_at: string; annotations: Array<Record<string, unknown>> }>();
 
   ensureSessions(): SessionRecord[] {
     const existing = this.readSessions();
@@ -306,6 +307,21 @@ export class SandboxApiService {
       this.sessionStore.sessionItems.update(items => [session, ...items.filter(item => item.session_id !== id)]);
       return { ok: true, session_id: id, session, sandbox: true };
     }
+    if (url.pathname === '/api/session/annotations' && method === 'POST') {
+      const body = this.parseJsonBody<{
+        action?: string;
+        chart_key?: string;
+        chartKey?: string;
+        session_id?: string;
+        annotation?: Record<string, unknown>;
+      }>(init?.body);
+      const sessionId = String(body.session_id || this.sessionStore.currentSessionId() || 'sandbox_active');
+      const action = String(body.action || 'upsert').toLowerCase() === 'delete' ? 'delete' : 'upsert';
+      const chartKey = String(body.chart_key || body.chartKey || 'chart');
+      const annotation = body.annotation && typeof body.annotation === 'object' ? body.annotation : {};
+      const entry = this.upsertSandboxAnnotation(sessionId, chartKey, annotation, action);
+      return { ok: true, entry, action, sandbox: true };
+    }
     if (url.pathname.startsWith('/api/sessions/')) {
       const parts = url.pathname.split('/');
       const sessionId = decodeURIComponent(parts[3] || '');
@@ -396,7 +412,7 @@ export class SandboxApiService {
         return { status: 'complete', progress_pct: 100, last_line: 'Sandbox analysis complete.' };
       }
       if (url.pathname.endsWith('/training/status')) {
-        return { schema_version: 'rvt-training-progress-v16.5.9', session_id: sessionId, status: 'complete', target: 'hr,rr', n_estimators_done: 100, n_estimators_total: 100, elapsed_s: 0.2 };
+        return { schema_version: 'rvt-training-progress-v12.0', session_id: sessionId, status: 'complete', target: 'hr,rr', n_estimators_done: 100, n_estimators_total: 100, elapsed_s: 0.2 };
       }
       if (url.pathname.endsWith('/predict')) {
         return { ok: true, session_id: sessionId, summary: { model_family: 'gradient_boosting', status: 'complete', sandbox: true }, path: null };
@@ -416,6 +432,16 @@ export class SandboxApiService {
         const tags = Array.isArray(body.tags) ? body.tags.map(t => String(t).trim()).filter(Boolean) : [];
         localStorage.setItem(`demo:rvt-tags:${sessionId}`, JSON.stringify(tags));
         return { ok: true, session_id: sessionId, tags };
+      }
+      if (url.pathname.endsWith('/annotations') && method === 'GET') {
+        const stored = this.sandboxAnnotations.get(sessionId);
+        return {
+          schema_version: 'rvt-chart-annotations-v12.0',
+          session_id: sessionId,
+          updated_at: stored?.updated_at ?? null,
+          annotations: stored ? [...stored.annotations] : [],
+          sandbox: true
+        };
       }
       if (url.pathname.endsWith('/events')) return { ok: true, session_id: sessionId, sandbox: true };
       if (url.pathname.endsWith('/notes')) {
@@ -525,7 +551,7 @@ export class SandboxApiService {
       const seconds = Math.max(1, Math.min(3600, Number(url.searchParams.get('seconds') || 60) || 60));
       return {
         ok: true,
-        schema_version: 'rvt-live-event-v12.0',
+        schema_version: 'rvt-live-events-v12.0',
         session_id: this.sessionStore.currentSessionId() || 'sandbox_active',
         buffer_s: seconds,
         payload: null,
@@ -554,6 +580,37 @@ export class SandboxApiService {
     }
     if (url.pathname === '/api/ble/scan') return { ok: true, devices: [] };
     return { ok: true, sandbox: true };
+  }
+
+  private upsertSandboxAnnotation(
+    sessionId: string,
+    chartKey: string,
+    annotation: Record<string, unknown>,
+    action: 'upsert' | 'delete'
+  ): Record<string, unknown> {
+    const now = new Date().toISOString();
+    const existing = this.sandboxAnnotations.get(sessionId)?.annotations || [];
+    const annId = String(annotation['id'] || `ann_${Date.now()}`).slice(0, 120);
+    const cleanChartKey = String(chartKey || annotation['chart_key'] || annotation['chartKey'] || 'chart').slice(0, 80);
+    const remaining = existing.filter(
+      item => !(String(item['id']) === annId && String(item['chart_key']) === cleanChartKey)
+    );
+    let saved: Record<string, unknown>;
+    if (action === 'delete') {
+      saved = { id: annId, chart_key: cleanChartKey, deleted: true };
+    } else {
+      saved = {
+        ...annotation,
+        id: annId,
+        chart_key: cleanChartKey,
+        label: String(annotation['label'] || 'T').slice(0, 120),
+        created_at: String(annotation['created_at'] || now).slice(0, 80),
+        updated_at: now
+      };
+      remaining.push(saved);
+    }
+    this.sandboxAnnotations.set(sessionId, { updated_at: now, annotations: remaining });
+    return saved;
   }
 
   private readSessions(): SessionRecord[] {

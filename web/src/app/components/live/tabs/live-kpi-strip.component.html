@@ -20,7 +20,7 @@
           <span>Heart rate</span>
           @if (hrConfidencePct() !== null) {
             <span class="kpi-conf-badge"
-                  [attr.title]="'Heart-rate confidence' + (hrConfidenceSource() ? ' — source: ' + hrConfidenceSource() : '')"
+                  [attr.title]="'Heart-rate confidence' + (hrConfidenceSource() ? ', source: ' + hrConfidenceSource() : '')"
                   [attr.aria-label]="'Heart-rate confidence ' + hrConfidencePct() + ' percent' + (hrConfidenceSource() ? ', source ' + hrConfidenceSource() : '')">
               {{ hrConfidencePct() }}%
             </span>
@@ -65,7 +65,7 @@
           <span>Respiration</span>
           @if (rrConfidencePct() !== null) {
             <span class="kpi-conf-badge"
-                  [attr.title]="'Respiration confidence' + (rrConfidenceSource() ? ' — source: ' + rrConfidenceSource() : '')"
+                  [attr.title]="'Respiration confidence' + (rrConfidenceSource() ? ', source: ' + rrConfidenceSource() : '')"
                   [attr.aria-label]="'Respiration confidence ' + rrConfidencePct() + ' percent' + (rrConfidenceSource() ? ', source ' + rrConfidenceSource() : '')">
               {{ rrConfidencePct() }}%
             </span>

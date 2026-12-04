@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -10,6 +10,11 @@ import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../../services/auth.service';
 import { OperatorProfile } from '../../models/rvt.models';
 import { PinKeyboardComponent } from '../pin-keyboard/pin-keyboard.component';
+import { RecoveryCodeDialogComponent } from '../recovery-code-dialog/recovery-code-dialog.component';
+
+const DISPLAY_NAME_MAX_LENGTH = 64;
+const INITIALS_MAX_LENGTH = 5;
+const PIN_LENGTH = 6;
 
 @Component({
   selector: 'app-switch-operator-dialog',
@@ -29,7 +34,12 @@ import { PinKeyboardComponent } from '../pin-keyboard/pin-keyboard.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SwitchOperatorDialogComponent implements OnInit {
+  protected readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
+  protected readonly initialsMaxLength = INITIALS_MAX_LENGTH;
+  protected readonly pinMaxLength = PIN_LENGTH;
+
   protected readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject(MatDialogRef<SwitchOperatorDialogComponent>);
 
   selectedOperator = signal<OperatorProfile | null>(null);
@@ -71,22 +81,65 @@ export class SwitchOperatorDialogComponent implements OnInit {
     return event.target instanceof HTMLInputElement ? event.target.value : '';
   }
 
+  updateDisplayName(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    this.displayName = input.value.slice(0, DISPLAY_NAME_MAX_LENGTH);
+    if (input.value !== this.displayName) {
+      input.value = this.displayName;
+    }
+  }
+
+  updateInitials(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    this.initials = input.value.slice(0, INITIALS_MAX_LENGTH);
+    if (input.value !== this.initials) {
+      input.value = this.initials;
+    }
+  }
+
+  updatePin(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    this.pin = input.value.slice(0, PIN_LENGTH);
+    if (input.value !== this.pin) {
+      input.value = this.pin;
+    }
+  }
+
   canCreateProfile(): boolean {
-    return this.displayName.trim().length >= 3
+    const nameLen = this.displayName.trim().length;
+    return nameLen >= 3
+      && nameLen <= DISPLAY_NAME_MAX_LENGTH
       && /^[A-Za-z]{2,5}$/.test(this.initials.trim())
       && /^\d{6}$/.test(this.pin.trim());
   }
 
   async createProfile(): Promise<void> {
     if (!this.canCreateProfile()) return;
-    const success = await this.auth.createProfile(
+    const result = await this.auth.createProfile(
       this.displayName.trim(),
       this.initials.trim().toUpperCase(),
       this.pin.trim()
     );
-    if (success) {
+    if (result.success) {
       this.dialogRef.close(true);
+      if (result.recoveryCode) {
+        this.openRecoveryCodeDialog(result.recoveryCode);
+      }
+    } else if (result.recoveryCode) {
+      this.openRecoveryCodeDialog(result.recoveryCode);
     }
+  }
+
+  private openRecoveryCodeDialog(recoveryCode: string): void {
+    this.dialog.open(RecoveryCodeDialogComponent, {
+      data: { recoveryCode },
+      disableClose: true,
+      panelClass: 'm3-dialog-panel',
+      width: '440px'
+    });
   }
 
   async handlePinSubmit(pin: string): Promise<void> {

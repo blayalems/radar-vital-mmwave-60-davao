@@ -25,7 +25,7 @@
     <mat-card-content class="trend-large-content">
       <div class="range-caption">Viewing {{ context().trendRangeLabel() }}</div>
       @if (context().showTable()) {
-        <div class="large-canvas-container">
+        <div class="table-plot-container">
           <rvt-chart-data-table [series]="context().state.lastPayload()?.series" [limit]="context().trendRangeLimit()" label="Respiration Funnel Samples" />
         </div>
       } @else {
@@ -38,7 +38,7 @@
         <div class="large-canvas-container">
           <trend-canvas #trendCanvas
             [data]="context().trimmedData()"
-            color="rgba(97, 105, 198, 0.95)"
+            color="var(--rv-rr, #0e7c72)"
             [minV]="Math.max(0, context().state.kpiThresholds().rrLow - 5)"
             [maxV]="context().state.kpiThresholds().rrHigh + 5"
             type="rr"

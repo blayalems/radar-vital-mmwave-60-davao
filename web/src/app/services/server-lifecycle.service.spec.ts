@@ -205,4 +205,56 @@ describe('ServerLifecycleService', () => {
     expect(api.checkConnection).toHaveBeenCalled();
     expect(service.status()).toBe('running');
   });
+
+  it('polls LAN pairing info without re-requesting QR PNG until origin or PIN changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      let activePin = '123456';
+      const qrForPin = (pin: string) => btoa(`QR:${pin}`);
+      api.request.mockImplementation((path: string) => {
+        const withQr = path.includes('format=qr');
+        return Promise.resolve({
+          origin: 'http://192.168.1.50:8765',
+          pair_required: true,
+          active_pin: activePin,
+          active_pin_expires_at: now + 120,
+          ...(withQr ? { qr_png_base64: qrForPin(activePin) } : {})
+        });
+      });
+      const invoke = vi.fn((command: string) => {
+        if (command === 'trainer_start') return Promise.resolve({ state: 'starting' });
+        if (command === 'native_trainer_status') {
+          return Promise.resolve({
+            running: true,
+            ready: true,
+            origin: 'http://127.0.0.1:49222',
+            bind_mode: 'lan'
+          });
+        }
+        return Promise.resolve([]);
+      });
+      const service = configure(invoke);
+      await service.startServer('lan');
+
+      expect(api.request).toHaveBeenCalledWith('/api/native-pairing-info?format=qr', undefined, true);
+      expect(service.pairingQrDataUrl()).toBe(`data:image/png;base64,${qrForPin('123456')}`);
+
+      api.request.mockClear();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(api.request).toHaveBeenCalledWith('/api/native-pairing-info', undefined, true);
+      expect(api.request).not.toHaveBeenCalledWith('/api/native-pairing-info?format=qr', undefined, true);
+      expect(service.pairingQrDataUrl()).toBe(`data:image/png;base64,${qrForPin('123456')}`);
+
+      api.request.mockClear();
+      activePin = '654321';
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(api.request).toHaveBeenCalledWith('/api/native-pairing-info', undefined, true);
+      expect(api.request).toHaveBeenCalledWith('/api/native-pairing-info?format=qr', undefined, true);
+      expect(service.pairingQrDataUrl()).toBe(`data:image/png;base64,${qrForPin('654321')}`);
+      TestBed.resetTestingModule();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

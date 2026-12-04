@@ -141,4 +141,47 @@ describe('StateService', () => {
 
     vibrateSpy.mockRestore();
   });
+
+  it('clears stale sandbox sessionItems when switching storage scope from demo to live', async () => {
+    service.ctlStatus.set({ ok: true, mode: 'sandbox' });
+    service.sessionItems.set([
+      {
+        session_id: 'sandbox_demo_1',
+        started_at: '2026-12-03T00:00:00Z',
+        duration_s: 120,
+        subject: 'demo-A',
+        operator: 'Demo',
+        verdict: 'demo',
+        summary: 'Demo',
+        sandbox: true
+      }
+    ]);
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(service.storageScope()).toBe('demo');
+    expect(service.sessionItems()).toHaveLength(1);
+
+    service.ctlStatus.set({ ok: true, mode: 'live' });
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(service.storageScope()).toBe('live');
+    expect(service.sessionItems()).toEqual([]);
+  });
+
+  it('recovers scopedHydrated via try/finally even if IndexedDB hydration fails', async () => {
+    (mockPersistence.get as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('IndexedDB unavailable'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    service.ctlStatus.set({ ok: true, mode: 'sandbox' });
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    service.pushAlert('Post-failure alert', 'warn', 'unit-test');
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(mockPersistence.put).toHaveBeenCalledWith('alert-history', 'demo', service.alertHistory());
+    warnSpy.mockRestore();
+  });
 });

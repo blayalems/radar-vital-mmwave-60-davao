@@ -30,71 +30,71 @@ import { SourceModeService } from '../../services/source-mode.service';
     MatExpansionModule
   ],
   template: `
-    <div class="connect-wizard-container" style="display: flex; justify-content: center; align-items: center; min-height: 100dvh; padding: 16px; box-sizing: border-box; background: var(--rv-bg, var(--md-sys-color-background));">
-      <mat-card style="max-width: 480px; width: 100%; padding: 24px; box-sizing: border-box;">
-        <mat-card-header style="text-align: center; display: block; padding: 0 0 16px 0;">
-          <mat-card-title style="font-size: 24px; font-weight: bold; margin-bottom: 8px;">Welcome to Radar Vital</mat-card-title>
-          <mat-card-subtitle>Configure your connection to the 60 GHz mmWave trainer</mat-card-subtitle>
+    <div class="connect-wizard-container">
+      <mat-card class="connect-card">
+        <mat-card-header class="connect-header">
+          <mat-card-title class="connect-title">Welcome to Radar Vital</mat-card-title>
+          <mat-card-subtitle class="connect-subtitle">Configure your connection to the 60 GHz mmWave trainer</mat-card-subtitle>
         </mat-card-header>
 
-        <mat-card-content style="padding: 0;">
+        <mat-card-content class="connect-content">
           @if (error()) {
-            <div class="error-banner" style="background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); padding: 12px; border-radius: var(--rv-r2, 14px); margin-bottom: 16px; font-size: 14px;">
+            <div class="error-banner" role="alert">
               {{ error() }}
             </div>
           }
 
           @if (loading()) {
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 0;">
+            <div class="loading-state" role="status">
               <mat-spinner diameter="40"></mat-spinner>
-              <p style="margin-top: 16px; color: var(--md-sys-color-on-surface-variant);">Connecting and pairing...</p>
+              <p>Connecting and pairing...</p>
             </div>
           } @else if (scanning()) {
-            <div class="camera-preview-container" style="position: relative; width: 100%; border-radius: var(--rv-r2, 14px); overflow: hidden; background: black; aspect-ratio: 4/3;">
-              <video #videoElement style="width: 100%; height: 100%; object-fit: cover;" autoplay playsinline></video>
-              <div style="position: absolute; inset: 0; border: 2px dashed rgba(255,255,255,0.6); margin: 40px; pointer-events: none;"></div>
-              <button mat-flat-button color="warn" style="position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);" (click)="stopScanner()">
+            <div class="camera-preview-container">
+              <video #videoElement class="camera-video" autoplay playsinline muted></video>
+              <div class="camera-reticle" aria-hidden="true"></div>
+              <button mat-flat-button color="warn" class="cancel-scan-btn" type="button" (click)="stopScanner()">
                 Cancel Scan
               </button>
             </div>
           } @else {
-            <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="connect-options">
               <!-- Demo Mode Option -->
-              <button mat-flat-button color="primary" style="height: 56px; font-size: 16px;" (click)="demoNow()">
-                <mat-icon>science</mat-icon>
+              <button mat-flat-button color="primary" class="primary-action-btn" type="button" (click)="demoNow()">
+                <mat-icon aria-hidden="true">science</mat-icon>
                 Demo Now (Sandbox Mode)
               </button>
 
-              <div style="display: flex; align-items: center; margin: 8px 0;">
-                <hr style="flex-grow: 1; border: none; border-top: 1px solid var(--md-sys-color-outline-variant);">
-                <span style="padding: 0 16px; color: var(--md-sys-color-on-surface-variant); font-size: 14px;">or connect to a trainer</span>
-                <hr style="flex-grow: 1; border: none; border-top: 1px solid var(--md-sys-color-outline-variant);">
+              <div class="connect-divider">
+                <hr>
+                <span>or connect to a trainer</span>
+                <hr>
               </div>
 
               <!-- Scan QR Option -->
-              <button mat-stroked-button style="height: 56px; font-size: 16px;" (click)="startScanner()">
-                <mat-icon>crop_free</mat-icon>
+              <button mat-stroked-button class="primary-action-btn" type="button" (click)="startScanner()">
+                <mat-icon aria-hidden="true">crop_free</mat-icon>
                 Scan Pairing QR Code
               </button>
 
               <!-- Manual Connect Form -->
-              <mat-expansion-panel [expanded]="manualExpanded()" (opened)="manualExpanded.set(true)" (closed)="manualExpanded.set(false)" style="box-shadow: none; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--rv-r2, 14px);">
+              <mat-expansion-panel class="manual-panel" [expanded]="manualExpanded()" (opened)="manualExpanded.set(true)" (closed)="manualExpanded.set(false)">
                 <mat-expansion-panel-header>
                   <mat-panel-title>Enter Address & PIN Manually</mat-panel-title>
                 </mat-expansion-panel-header>
 
-                <div style="display: flex; flex-direction: column; gap: 16px; padding-top: 8px;">
-                  <mat-form-field appearance="outline" style="width: 100%;">
+                <div class="manual-form">
+                  <mat-form-field appearance="outline" class="full-field">
                     <mat-label>Trainer Address</mat-label>
-                    <input matInput [(ngModel)]="manualAddress" placeholder="e.g. http://192.168.1.100:8765">
+                    <input matInput class="mono-input" [(ngModel)]="manualAddress" placeholder="http://192.168.1.100:8765" autocomplete="off">
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" style="width: 100%;">
+                  <mat-form-field appearance="outline" class="full-field">
                     <mat-label>6-Digit Pairing PIN</mat-label>
-                    <input matInput [(ngModel)]="manualPin" type="text" pattern="[0-9]*" inputmode="numeric" placeholder="e.g. 123456">
+                    <input matInput class="mono-input" [(ngModel)]="manualPin" type="text" maxlength="6" pattern="[0-9]*" inputmode="numeric" placeholder="123456" autocomplete="off">
                   </mat-form-field>
 
-                  <button mat-flat-button color="accent" style="height: 48px;" [disabled]="!manualAddress || !manualPin" (click)="connectManual()">
+                  <button mat-flat-button color="accent" class="connect-submit-btn" type="button" [disabled]="!canConnectManual()" (click)="connectManual()">
                     Connect & Pair
                   </button>
                 </div>
@@ -105,6 +105,157 @@ import { SourceModeService } from '../../services/source-mode.service';
       </mat-card>
     </div>
   `,
+  styles: [`
+    .connect-wizard-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      padding: 16px;
+      box-sizing: border-box;
+      background: var(--rv-bg, var(--md-sys-color-background));
+    }
+
+    .connect-card {
+      max-width: 480px;
+      width: 100%;
+      padding: 24px;
+      box-sizing: border-box;
+      border-radius: var(--rv-r1, 12px);
+    }
+
+    .connect-header {
+      display: block;
+      text-align: left;
+      padding: 0 0 16px 0;
+    }
+
+    .connect-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .connect-subtitle {
+      max-width: 65ch;
+      text-align: left;
+      line-height: 1.45;
+    }
+
+    .connect-content {
+      padding: 0;
+    }
+
+    .error-banner {
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+      padding: 12px;
+      border-radius: var(--rv-r2, 8px);
+      margin-bottom: 16px;
+      font-size: 0.875rem;
+      max-width: 65ch;
+      overflow-wrap: anywhere;
+    }
+
+    .loading-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 0;
+    }
+
+    .loading-state p {
+      margin-top: 16px;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .camera-preview-container {
+      position: relative;
+      width: 100%;
+      border-radius: var(--rv-r2, 8px);
+      overflow: hidden;
+      background: #000000;
+      aspect-ratio: 4 / 3;
+    }
+
+    .camera-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-reticle {
+      position: absolute;
+      inset: 0;
+      border: 2px dashed rgba(255, 255, 255, 0.65);
+      margin: 40px;
+      pointer-events: none;
+    }
+
+    .cancel-scan-btn {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .connect-options {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .primary-action-btn {
+      min-height: 52px;
+      font-size: 0.98rem;
+    }
+
+    .connect-divider {
+      display: flex;
+      align-items: center;
+      margin: 4px 0;
+    }
+
+    .connect-divider hr {
+      flex-grow: 1;
+      border: none;
+      border-top: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .connect-divider span {
+      padding: 0 14px;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: 0.85rem;
+    }
+
+    .manual-panel {
+      box-shadow: none !important;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: var(--rv-r2, 8px) !important;
+      background: var(--md-sys-color-surface-container-low);
+    }
+
+    .manual-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 8px;
+    }
+
+    .full-field {
+      width: 100%;
+    }
+
+    .mono-input {
+      font-family: var(--rvt-mono-font, monospace);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .connect-submit-btn {
+      min-height: 48px;
+    }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ConnectWizardComponent implements OnDestroy {
@@ -122,14 +273,25 @@ export class ConnectWizardComponent implements OnDestroy {
   manualAddress = '';
   manualPin = '';
 
-  @ViewChild('videoElement') videoElement?: ElementRef<HTMLVideoElement>;
+  private videoRef?: ElementRef<HTMLVideoElement>;
+  @ViewChild('videoElement')
+  set videoElement(el: ElementRef<HTMLVideoElement> | undefined) {
+    this.videoRef = el;
+    if (el && this.scanning() && this.scannerStream && !this.destroyed) {
+      this.attachVideoStream(el.nativeElement, this.scannerStream);
+    }
+  }
+
   private scannerStream?: MediaStream;
   private scanTimer?: number;
-  private scanStartTimeout?: ReturnType<typeof setTimeout>;
   private scanCanvas?: HTMLCanvasElement;
   private scanCtx?: CanvasRenderingContext2D | null;
+  private scannerRunId = 0;
+  private destroyed = false;
+  private jsQrPromise: Promise<void> | null = null;
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.stopScanner();
   }
 
@@ -145,37 +307,54 @@ export class ConnectWizardComponent implements OnDestroy {
 
   async startScanner() {
     this.error.set(null);
+    const runId = ++this.scannerRunId;
     try {
       await this.loadJsQR();
+      if (this.destroyed || runId !== this.scannerRunId) return;
 
-      this.scannerStream = await navigator.mediaDevices.getUserMedia({
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Camera access is not supported in this browser.');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' }
       });
+      if (this.destroyed || runId !== this.scannerRunId) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
 
+      this.scannerStream = stream;
       this.scanning.set(true);
 
-      this.scanStartTimeout = setTimeout(() => {
-        this.scanStartTimeout = undefined;
-        if (this.videoElement && this.scannerStream) {
-          this.videoElement.nativeElement.srcObject = this.scannerStream;
-          this.startScanLoop();
-        }
-      }, 50);
+      if (this.videoRef) {
+        this.attachVideoStream(this.videoRef.nativeElement, stream);
+      }
     } catch (e: any) {
-      this.error.set(e.message || 'Could not access camera.');
+      if (this.destroyed || runId !== this.scannerRunId) return;
+      this.error.set(e?.message || 'Could not access camera.');
       this.stopScanner();
     }
   }
 
-  stopScanner() {
-    this.scanning.set(false);
-    if (this.scanStartTimeout !== undefined) {
-      clearTimeout(this.scanStartTimeout);
-      this.scanStartTimeout = undefined;
+  private attachVideoStream(video: HTMLVideoElement, stream: MediaStream): void {
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+      void video.play().catch(() => {});
     }
+    if (!this.scanTimer) {
+      this.startScanLoop();
+    }
+  }
+
+  stopScanner() {
+    this.scannerRunId += 1;
+    this.scanning.set(false);
     if (this.scanTimer) {
       cancelAnimationFrame(this.scanTimer);
       this.scanTimer = undefined;
+    }
+    if (this.videoRef?.nativeElement) {
+      this.videoRef.nativeElement.srcObject = null;
     }
     if (this.scannerStream) {
       this.scannerStream.getTracks().forEach(track => track.stop());
@@ -186,7 +365,7 @@ export class ConnectWizardComponent implements OnDestroy {
   }
 
   private startScanLoop() {
-    const video = this.videoElement?.nativeElement;
+    const video = this.videoRef?.nativeElement;
     if (!video) return;
 
     if (!this.scanCanvas) {
@@ -197,9 +376,9 @@ export class ConnectWizardComponent implements OnDestroy {
     const ctx = this.scanCtx;
 
     const scan = () => {
-      if (!this.scanning()) return;
+      if (!this.scanning() || this.destroyed) return;
 
-      if (video.readyState === video.HAVE_ENOUGH_DATA && ctx) {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && ctx && video.videoWidth > 0 && video.videoHeight > 0) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -237,25 +416,52 @@ export class ConnectWizardComponent implements OnDestroy {
     return false;
   }
 
+  canConnectManual(): boolean {
+    return this.manualAddress.trim().length > 0 && /^\d{6}$/.test(this.manualPin.trim());
+  }
+
   async connectManual() {
-    if (!this.manualAddress || !this.manualPin) {
+    const address = this.manualAddress.trim();
+    const pin = this.manualPin.trim();
+    if (!address || !pin) {
       this.error.set('Please fill in both fields.');
       return;
     }
-    await this.pairAndConnect(this.manualAddress, this.manualPin);
+    await this.pairAndConnect(address, pin);
   }
 
   async pairAndConnect(address: string, pin: string) {
+    const cleanAddress = address.trim();
+    const cleanPin = pin.trim();
+    let parsedOrigin: string;
+    try {
+      const parsed = new URL(cleanAddress);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error('Trainer address must start with http:// or https://.');
+      }
+      parsedOrigin = parsed.origin;
+    } catch (err) {
+      this.error.set(err instanceof Error && err.message.startsWith('Trainer')
+        ? err.message
+        : 'Enter a valid trainer URL (for example, http://192.168.1.100:8765).');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPin)) {
+      this.error.set('Enter the 6-digit pairing PIN.');
+      return;
+    }
+
     this.loading.set(true);
     this.error.set(null);
+    const previousAddress = this.api.currentApiBase();
     try {
+      this.serverLifecycle.setServerAddress(parsedOrigin);
+      await this.api.exchangePairPin(cleanPin);
+
       this.sourceMode.setManualDemo(false);
       try {
         localStorage.removeItem('rvt-demo-mode');
       } catch (_) {}
-
-      this.serverLifecycle.setServerAddress(address);
-      await this.api.exchangePairPin(pin);
 
       // Opening /connect with no stored trainer URL can leave the app in
       // auto-demo/sandbox control mode after the initial same-origin /api/status
@@ -267,28 +473,37 @@ export class ConnectWizardComponent implements OnDestroy {
       this.state.triggerHaptic('success');
       await this.router.navigate(['/live']);
     } catch (e: any) {
-      this.error.set(e.message || 'Pairing failed.');
+      this.serverLifecycle.setServerAddress(previousAddress);
+      this.error.set(e?.message || 'Pairing failed.');
+    } finally {
       this.loading.set(false);
     }
   }
 
   private loadJsQR(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if ((window as any).jsQR) {
-        resolve();
-        return;
-      }
+    if ((window as any).jsQR) {
+      return Promise.resolve();
+    }
+    if (this.jsQrPromise) {
+      return this.jsQrPromise;
+    }
+    this.jsQrPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.src = './lib/jsqr.min.js';
       script.onload = () => {
         if ((window as any).jsQR) {
           resolve();
         } else {
+          this.jsQrPromise = null;
           reject(new Error('jsQR loaded but not found on window object.'));
         }
       };
-      script.onerror = () => reject(new Error('Failed to load jsQR library from assets.'));
+      script.onerror = () => {
+        this.jsQrPromise = null;
+        reject(new Error('Failed to load jsQR library from assets.'));
+      };
       document.body.appendChild(script);
     });
+    return this.jsQrPromise;
   }
 }

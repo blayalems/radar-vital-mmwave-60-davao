@@ -134,7 +134,7 @@ test.describe('Trainer API smoke', () => {
     expect(resp.status()).toBeLessThan(500);
   });
 
-  test('/api/participants and /api/study/objectives/objective_1_rr/export expose v16.9 contracts', async ({ request }) => {
+  test('/api/participants and /api/study/objectives/objective_1_rr/export expose v16.10 contracts', async ({ request }) => {
     const matrixResp = await request.get('/api/study/completion-matrix');
     if (matrixResp.status() === 200) {
       const matrix = await matrixResp.json();

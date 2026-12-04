@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { ApiRequestError, ApiService } from './api.service';
 import { StateService } from './state.service';
-import { CONSENT_KEY, OPERATOR_TOKEN_KEY } from './rvt-storage-keys';
+import { CONSENT_KEY, OPERATOR_TOKEN_KEY, SANDBOX_OPERATOR_PROFILES_KEY } from './rvt-storage-keys';
 import { TERMS_VERSION } from './app-meta';
 
 describe('AuthService', () => {
@@ -11,6 +11,7 @@ describe('AuthService', () => {
   let state: StateService;
 
   beforeEach(() => {
+    localStorage.removeItem(SANDBOX_OPERATOR_PROFILES_KEY);
     sessionStorage.removeItem(OPERATOR_TOKEN_KEY);
     localStorage.setItem(CONSENT_KEY, JSON.stringify({ version: TERMS_VERSION, accepted_at: new Date().toISOString() }));
 
@@ -289,5 +290,72 @@ describe('AuthService', () => {
     expect(result.success).toBe(false);
     expect(result.error).toBe('Host reset failed');
     expect(service.loginError()).toBe('Host reset failed');
+  });
+
+  it('lock() dispatches /api/auth/logout before clearing OPERATOR_TOKEN_KEY', () => {
+    sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'op-session-order');
+    service.isLocked.set(false);
+    let tokenDuringLogoutCall: string | null = null;
+    mockApi.request.mockImplementationOnce((path: string) => {
+      if (path === '/api/auth/logout') {
+        tokenDuringLogoutCall = sessionStorage.getItem(OPERATOR_TOKEN_KEY);
+      }
+      return Promise.resolve({ ok: true });
+    });
+
+    service.lock();
+
+    expect(tokenDuringLogoutCall).toBe('op-session-order');
+    expect(sessionStorage.getItem(OPERATOR_TOKEN_KEY)).toBeNull();
+    expect(service.isLocked()).toBe(true);
+  });
+
+  it('triggers lockout countdown in login() on live 429 LOCKOUT_ACTIVE ApiRequestError', async () => {
+    mockApi.request.mockRejectedValueOnce(
+      new ApiRequestError('Too many failed attempts. Try again in 22 seconds.', 429, 'LOCKOUT_ACTIVE')
+    );
+
+    const success = await service.login('op_live', '000000');
+
+    expect(success).toBe(false);
+    expect(service.lockoutRetryAfter()).toBe(22);
+    expect(service.lockoutForOperator('op_live')).toBe(22);
+    expect(service.loginError()).toBe('Too many failed attempts. Try again in 22 seconds.');
+  });
+
+  it('triggers lockout message in resetPin() on live 429 LOCKOUT_ACTIVE ApiRequestError', async () => {
+    mockApi.request.mockRejectedValueOnce(
+      new ApiRequestError('Too many failed recovery attempts. Try again in 19 seconds.', 429, 'LOCKOUT_ACTIVE')
+    );
+
+    const result = await service.resetPin('op_live', 'ABCD-EFGH-JKMN', '123456');
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('Too many failed attempts. Try again in 19 seconds.');
+    expect(service.loginError()).toBe('Too many failed attempts. Try again in 19 seconds.');
+  });
+
+  it('isolates sandbox operator profiles from live bootstrapping checks', async () => {
+    localStorage.setItem(
+      SANDBOX_OPERATOR_PROFILES_KEY,
+      JSON.stringify({ profiles: [{ operator_id: 'sandbox_op_1', display_name: 'Demo', initials: 'DM' }] })
+    );
+    state.ctlStatus.set({ ok: true, mode: 'live' });
+    mockApi.request.mockResolvedValueOnce({
+      schema_version: 'rvt-operator-profiles-v12.0',
+      profiles: []
+    });
+
+    await service.loadProfiles();
+    expect(service.bootstrapping()).toBe(true);
+
+    state.ctlStatus.set({ ok: true, mode: 'sandbox' });
+    mockApi.request.mockResolvedValueOnce({
+      schema_version: 'rvt-sandbox-operator-profiles-v12.0',
+      profiles: []
+    });
+
+    await service.loadProfiles();
+    expect(service.bootstrapping()).toBe(false);
   });
 });

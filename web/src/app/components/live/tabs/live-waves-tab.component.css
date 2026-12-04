@@ -9,7 +9,7 @@
 
 .waveforms-container-card {
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   padding: 16px;
   background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
@@ -53,9 +53,16 @@
   width: 100%;
   height: 180px;
   border: 1px solid var(--md-sys-color-outline-variant, #e2e8f0);
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   overflow: hidden;
   contain: layout paint size;
+}
+
+.table-plot-container {
+  width: 100%;
+  min-height: 180px;
+  max-height: 360px;
+  overflow: auto;
 }
 
 .canvas-plot-container.bg-pink-tint {

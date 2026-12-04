@@ -69,7 +69,7 @@ def test_protocol_schedule_and_no_subject_attempt_contract(study_server: _Contro
     status, objectives_payload = _request(study_server, "GET", "/api/study/objectives")
     assert status == 200
     assert objectives_payload["schema_version"] == "rvt-study-objectives-v16.6.5"
-    assert objectives_payload["product_version"] == "16.9.0"
+    assert objectives_payload["product_version"] == "16.10.0"
     assert len(objectives_payload["thesis_objectives"]) == 4
     assert [item["phase"] for item in objectives_payload["thesis_objectives"]] == ["design", "build", "integrate", "test"]
     assert len(objectives_payload["objectives"]) == 4
@@ -248,7 +248,7 @@ def test_reference_adjudication_analysis_and_objective_report_contract(
     assert status == 200
     assert response["objective_id"] == "objective_1_rr"
     assert response["status"] == "inconclusive"
-    assert response["provenance"]["product_version"] == "16.9.0"
+    assert response["provenance"]["product_version"] == "16.10.0"
 
     status, tex_export = _request(
         study_server,

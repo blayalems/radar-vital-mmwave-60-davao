@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 import urllib.request
-from functools import partial
+from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
@@ -230,6 +230,7 @@ def _server_scheme(server) -> str:
     return "https" if bool(getattr(server, "tls_enabled", False)) else "http"
 
 
+@lru_cache(maxsize=16)
 def _qr_png_bytes(text: str, scale: int = 8, border: int = 4) -> bytes:
     """Return a small QR-L PNG for pairing URLs without third-party dependencies."""
     import binascii

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewInit, effect, HostListener, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewInit, effect, HostListener, signal, computed, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
 // Angular Material 3 modules
@@ -16,6 +16,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 
 import { StateService } from '../../services/state.service';
+import { I18nService } from '../../services/i18n.service';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ApiService } from '../../services/api.service';
 import { TelemetryService } from '../../services/telemetry.service';
 import { AudioService } from '../../services/audio.service';
@@ -79,7 +81,8 @@ interface BiasBucket {
     LiveOverviewTabComponent,
     LiveRrTabComponent,
     LiveSnapsTabComponent,
-    LiveWavesTabComponent
+    LiveWavesTabComponent,
+    TranslatePipe
   ],
   templateUrl: './live.component.html',
   styleUrl: './live.component.css',
@@ -89,6 +92,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   private static readonly LIVE_STATUS_DEBOUNCE_MS = 1500;
 
   protected readonly state = inject(StateService);
+  protected readonly i18n = inject(I18nService);
   protected readonly api = inject(ApiService);
   protected readonly telemetry = inject(TelemetryService);
   protected readonly audio = inject(AudioService);
@@ -140,10 +144,14 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   private draggedKpi: string | null = null;
   private dragStartX = 0;
   protected readonly baMetric = signal<BlandAltmanMetric>('hr');
-  private readonly baHrPairs: BlandAltmanPair[] = [];
-  private readonly baRrPairs: BlandAltmanPair[] = [];
+  private readonly baHrPairs = signal<BlandAltmanPair[]>([]);
+  private readonly baRrPairs = signal<BlandAltmanPair[]>([]);
+  private snapshotCounter = 0;
+  private annotationCounter = 0;
+  private lastIngestedPayloadRef: unknown = null;
+  private lastSampleSignature = '';
   protected readonly baStats = computed(() => {
-    const pairs = this.baMetric() === 'hr' ? this.baHrPairs : this.baRrPairs;
+    const pairs = this.baMetric() === 'hr' ? this.baHrPairs() : this.baRrPairs();
     if (pairs.length < 2) return null;
     const diffs = pairs.map(pair => pair.diff);
     const meanDiff = diffs.reduce((sum, value) => sum + value, 0) / diffs.length;
@@ -171,7 +179,6 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly ghostHrData = signal<number[]>([]);
   protected readonly ghostRrData = signal<number[]>([]);
 
-  private resizeObserver: ResizeObserver | null = null;
   private viewReady = false;
   
   // Local active tab selector
@@ -342,40 +349,74 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       if (idx !== -1) {
         this.activeTabIndex.set(idx);
       }
+    });
+
+    // Separate telemetry ingestion from UI redraws and tab switches so identical
+    // payloads never push duplicate SQI or Bland-Altman samples.
+    effect(() => {
       const payload = this.state.lastPayload();
-      if (payload && !this.state.paused()) {
-        const radar = payload.radar || {};
-        const ble = payload.ble || {};
-        const radarHr = Number(radar.reported_hr);
-        const radarRr = Number(radar.reported_rr);
-        // Cache the last accepted publish so the "holding" state can keep
-        // showing it (the firmware emits 0 while a publish is held).
-        if (radarHr > 0) this.lastGoodHr.set(Math.round(radarHr));
-        if (radarRr > 0) this.lastGoodRr.set(Math.round(radarRr));
-        const pqiHeartNow = Number(radar.pqi_heart);
-        const pqiBreathNow = Number(radar.pqi_breath);
-        if (Number.isFinite(pqiHeartNow)) {
-          this.pqiHeartHist.update(history => [...history.slice(-59), pqiHeartNow]);
-        }
-        if (Number.isFinite(pqiBreathNow)) {
-          this.pqiBreathHist.update(history => [...history.slice(-59), pqiBreathNow]);
-        }
-        const bleHr = Number(ble.hr);
-        const bleRr = Number(ble.rr);
-        const pqiHr = Number((radar['candidate_conf'] !== undefined && radar['candidate_conf'] !== null && radar['candidate_conf'] !== '') ? radar['candidate_conf'] : (this.telemetryValue('candidate_hr_conf') ?? 0.5));
-        const pqiRr = Number(this.telemetryValue('candidate_rr_conf') ?? 0.5);
-        if (Number.isFinite(radarHr) && Number.isFinite(bleHr) && bleHr > 0) {
-          this.baHrPairs.push({ mean: (radarHr + bleHr) / 2, diff: radarHr - bleHr, pqi: pqiHr });
-          if (this.baHrPairs.length > 200) this.baHrPairs.shift();
-        }
-        if (Number.isFinite(radarRr) && Number.isFinite(bleRr) && bleRr > 0) {
-          this.baRrPairs.push({ mean: (radarRr + bleRr) / 2, diff: radarRr - bleRr, pqi: pqiRr });
-          if (this.baRrPairs.length > 200) this.baRrPairs.shift();
-        }
+      if (!payload || this.state.paused()) return;
+      if (payload === this.lastIngestedPayloadRef) return;
+
+      const radar = payload.radar || {};
+      const ble = payload.ble || {};
+      const meta = payload.meta as Record<string, unknown> | undefined;
+      const series = payload.series as Record<string, unknown> | undefined;
+      const tsSeries = Array.isArray(series?.['ts']) ? series['ts'] : Array.isArray(series?.['t']) ? series['t'] : null;
+      const latestSeriesTs = tsSeries && tsSeries.length > 0 ? tsSeries[tsSeries.length - 1] : '';
+      const payloadRecord = payload as unknown as Record<string, unknown>;
+      const sampleSig = [
+        meta?.['received_at_ms'] ?? payloadRecord['ts'] ?? '',
+        meta?.['seq'] ?? '',
+        meta?.['elapsed_s'] ?? '',
+        latestSeriesTs,
+        radar.fw_uptime_s ?? '',
+        radar.rows ?? ''
+      ].join('|');
+      const hasSampleStamp = sampleSig !== '|||||';
+      if (hasSampleStamp && sampleSig === this.lastSampleSignature) return;
+
+      this.lastIngestedPayloadRef = payload;
+      this.lastSampleSignature = sampleSig;
+
+      const radarHr = Number(radar.reported_hr);
+      const radarRr = Number(radar.reported_rr);
+      // Cache the last accepted publish so the "holding" state can keep
+      // showing it (the firmware emits 0 while a publish is held).
+      if (radarHr > 0) this.lastGoodHr.set(Math.round(radarHr));
+      if (radarRr > 0) this.lastGoodRr.set(Math.round(radarRr));
+
+      const pqiHeartNow = Number(radar.pqi_heart);
+      const pqiBreathNow = Number(radar.pqi_breath);
+      if (Number.isFinite(pqiHeartNow)) {
+        this.pqiHeartHist.update(history => [...history.slice(-59), pqiHeartNow]);
       }
+      if (Number.isFinite(pqiBreathNow)) {
+        this.pqiBreathHist.update(history => [...history.slice(-59), pqiBreathNow]);
+      }
+
+      const bleHr = Number(ble.hr);
+      const bleRr = Number(ble.rr);
+      const pqiHr = Number((radar['candidate_conf'] !== undefined && radar['candidate_conf'] !== null && radar['candidate_conf'] !== '') ? radar['candidate_conf'] : (this.telemetryValue('candidate_hr_conf') ?? 0.5));
+      const pqiRr = Number(this.telemetryValue('candidate_rr_conf') ?? 0.5);
+      if (Number.isFinite(radarHr) && Number.isFinite(bleHr) && bleHr > 0) {
+        this.baHrPairs.update(pairs => [...pairs.slice(-199), { mean: (radarHr + bleHr) / 2, diff: radarHr - bleHr, pqi: pqiHr }]);
+      }
+      if (Number.isFinite(radarRr) && Number.isFinite(bleRr) && bleRr > 0) {
+        this.baRrPairs.update(pairs => [...pairs.slice(-199), { mean: (radarRr + bleRr) / 2, diff: radarRr - bleRr, pqi: pqiRr }]);
+      }
+    });
+
+    effect(() => {
+      this.activeTabIndex();
+      this.state.lastPayload();
       this.state.spark();
       this.state.kpiThresholds();
-      this.state.theme(); // Redraw on theme change
+      this.state.theme();
+      this.state.zenMode();
+      this.baMetric();
+      this.baHrPairs();
+      this.baRrPairs();
       this.requestCanvasDraw();
     });
 
@@ -385,16 +426,35 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
     effect(() => {
       const sid = this.state.currentSessionId();
-      this.baHrPairs.length = 0;
-      this.baRrPairs.length = 0;
-      const globalNotes = this.state.sessionNotes();
-      if (sid) {
-        const note = globalNotes[sid] || '';
-        if (this.sessionNotesInput !== note) {
-          this.sessionNotesInput = note;
-        }
-        void this.annotationService.loadAnnotations(sid);
+      const globalNotes = untracked(() => this.state.sessionNotes());
+      const sessionChanged = this.lastSeenSessionId !== undefined && sid !== this.lastSeenSessionId;
+
+      if (sessionChanged || sid === null) {
+        this.baHrPairs.set([]);
+        this.baRrPairs.set([]);
+        this.lastGoodHr.set(null);
+        this.lastGoodRr.set(null);
+        this.pqiHeartHist.set([]);
+        this.pqiBreathHist.set([]);
+        this.lastIngestedPayloadRef = null;
+        this.lastSampleSignature = '';
+        this.customTagInput = '';
+        this.ghostSessionActive.set(false);
+        this.ghostSessionLabel.set(null);
+        this.ghostHrData.set([]);
+        this.ghostRrData.set([]);
+        this.compareSelection.set([]);
       }
+
+      const nextNote = sid ? (globalNotes[sid] || '') : '';
+      if (this.sessionNotesInput !== nextNote) {
+        this.sessionNotesInput = nextNote;
+      }
+
+      if (sessionChanged || sid) {
+        void this.annotationService.loadAnnotations(sid || '');
+      }
+      this.lastSeenSessionId = sid;
     });
   }
 
@@ -405,17 +465,11 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngAfterViewInit() {
     this.viewReady = true;
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.requestCanvasDraw());
-      this.overviewCanvasRefs()
-        .forEach(ref => this.resizeObserver?.observe(ref.nativeElement));
-    }
     this.requestCanvasDraw();
   }
 
   ngOnDestroy() {
     this.renderScheduler.cancel(this);
-    this.resizeObserver?.disconnect();
     if (this.liveStatusTimer !== null) clearTimeout(this.liveStatusTimer);
   }
 
@@ -658,6 +712,15 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async handleChartClick(event: MouseEvent, chartKey: string): Promise<void> {
+    const sessionId = this.state.currentSessionId();
+    const recordingActive = Boolean(sessionId) && (
+      this.state.sessionActive() || this.state.lastPayload()?.meta?.status === 'running'
+    );
+    if (!recordingActive) {
+      this.snackBar.open('Start an active recording session before adding chart annotations.', 'Dismiss', { duration: 3000 });
+      return;
+    }
+
     const element = event.currentTarget as HTMLElement;
     if (!element) return;
     const rect = element.getBoundingClientRect();
@@ -680,7 +743,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       data: {
         title: 'Add Chart Annotation',
         label: 'Annotation label',
-        placeholder: 'e.g. Movement, Deep breath',
+        placeholder: 'Movement, Deep breath',
         confirmLabel: 'Save Annotation',
         allowEmpty: false
       },
@@ -688,8 +751,11 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     }).afterClosed());
     if (!label || !label.trim()) return;
 
+    const id = typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `ann_${Date.now()}_${++this.annotationCounter}`;
     const newAnn = {
-      id: crypto.randomUUID(),
+      id,
       label: label.trim(),
       xPct
     };
@@ -799,22 +865,22 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       case 'hr':
         title = 'Heart Rate';
         unit = 'bpm';
-        color = 'rgba(0, 164, 150, 0.95)';
+        color = 'var(--rv-hr, #b62e63)';
         break;
       case 'rr':
         title = 'Respiration';
         unit = 'br/min';
-        color = 'rgba(97, 105, 198, 0.95)';
+        color = 'var(--rv-rr, #0e7c72)';
         break;
       case 'fps':
         title = 'Frame Rate';
         unit = 'Hz';
-        color = 'rgba(100, 116, 139, 0.95)';
+        color = 'var(--md-sys-color-on-surface-variant, #4d5e74)';
         break;
       case 'dist':
         title = 'Target Range';
         unit = 'cm';
-        color = 'rgba(14, 165, 233, 0.95)';
+        color = 'var(--md-sys-color-primary, #36618e)';
         break;
     }
 
@@ -829,10 +895,11 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!payload) return;
 
     this.state.triggerHaptic('success');
-    const snapId = 'snap_' + Date.now();
+    const now = Date.now();
+    const snapId = `snap_${now}_${++this.snapshotCounter}`;
     const snap: SnapshotRecord = {
       id: snapId,
-      ts: Date.now(),
+      ts: now,
       reported_hr: payload.radar?.reported_hr || 0,
       reported_rr: payload.radar?.reported_rr || 0,
       distance_cm: payload.radar?.distance_cm || 0,
@@ -963,7 +1030,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
   protected baChartAriaLabel(): string {
     const metric = this.baMetric() === 'hr' ? 'Heart rate' : 'Respiration rate';
-    const pairs = this.baMetric() === 'hr' ? this.baHrPairs : this.baRrPairs;
+    const pairs = this.baMetric() === 'hr' ? this.baHrPairs() : this.baRrPairs();
     const stats = this.baStats();
     if (!stats) {
       return `${metric} Bland-Altman chart. Reference oximeter samples are required before agreement statistics are available.`;
@@ -1264,19 +1331,8 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     provenance_warning: 'Readiness: PROVENANCE WARNING'
   };
 
-  // Reset per-session caches when the active session changes so back-to-back
-  // sessions never flash the previous session's held values or SQI history.
+  // Per-session hold/SQI cache resets are handled inside the constructor session effect.
   private lastSeenSessionId: string | null | undefined = undefined;
-  private readonly sessionCacheReset = effect(() => {
-    const sessionId = this.state.currentSessionId();
-    if (this.lastSeenSessionId !== undefined && sessionId !== this.lastSeenSessionId) {
-      this.lastGoodHr.set(null);
-      this.lastGoodRr.set(null);
-      this.pqiHeartHist.set([]);
-      this.pqiBreathHist.set([]);
-    }
-    this.lastSeenSessionId = sessionId;
-  });
 
   protected readonly lastGoodHr = signal<number | null>(null);
   protected readonly lastGoodRr = signal<number | null>(null);
@@ -1293,9 +1349,10 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
   protected ribbonLabel(kind: 'heart' | 'breath'): string {
     const history = kind === 'heart' ? this.pqiHeartHist() : this.pqiBreathHist();
-    if (!history.length) return `${kind === 'heart' ? 'Heart' : 'Breath'} signal quality ribbon — waiting for data.`;
+    const name = kind === 'heart' ? 'Heart' : 'Breath';
+    if (!history.length) return `${name} signal quality ribbon: waiting for data.`;
     const good = history.filter(value => value >= 0.3).length;
-    return `${kind === 'heart' ? 'Heart' : 'Breath'} signal quality ribbon — ${Math.round((good / history.length) * 100)}% of the last ${history.length} seconds at good quality.`;
+    return `${name} signal quality ribbon: ${Math.round((good / history.length) * 100)}% of the last ${history.length} seconds at good quality.`;
   }
 
   protected hrValueDisplay(): string {
@@ -1522,6 +1579,8 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const canvas = targetCanvas.nativeElement;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    if (width <= 0 || height <= 0) return;
+
     const dpr = window.devicePixelRatio || 1;
     if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
       canvas.width = width * dpr;
@@ -1532,10 +1591,15 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.resetTransform();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
+
     const originX = width / 2;
     const originY = height - 12;
     const radius = Math.min(width / 2 - 14, height - 24);
-    ctx.strokeStyle = 'rgba(97, 105, 198, 0.22)';
+    if (radius <= 0) return;
+
+    const gridColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#cbd5e1');
+    const targetColor = this.canvasToken(canvas, '--rv-rr', this.canvasToken(canvas, '--md-sys-color-primary', '#0e7c72'));
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     for (const factor of [0.33, 0.66, 1]) {
       ctx.beginPath();
@@ -1546,22 +1610,26 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.moveTo(originX, originY);
     ctx.lineTo(originX, originY - radius);
     ctx.stroke();
+
     const x = this.metricNumber('primary_x');
     const y = this.metricNumber('primary_y');
     if (x === null || y === null || y < 0) return;
     const scale = radius / 3;
     const pointX = originX + x * scale;
     const pointY = originY - y * scale;
-    const gradient = ctx.createRadialGradient(pointX, pointY, 1, pointX, pointY, 18);
-    gradient.addColorStop(0, 'rgba(0, 164, 150, 1)');
-    gradient.addColorStop(1, 'rgba(0, 164, 150, 0)');
-    ctx.fillStyle = gradient;
+
+    ctx.save();
+    ctx.strokeStyle = targetColor;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(pointX, pointY, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0, 164, 150, 1)';
+    ctx.arc(pointX, pointY, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = targetColor;
     ctx.beginPath();
-    ctx.arc(pointX, pointY, 4, 0, Math.PI * 2);
+    ctx.arc(pointX, pointY, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1573,8 +1641,9 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const canvas = baCanvas.nativeElement;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    const dpr = window.devicePixelRatio || 1;
+    if (w <= 0 || h <= 0) return;
 
+    const dpr = window.devicePixelRatio || 1;
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -1588,10 +1657,19 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const pad = 30;
     const innerW = w - pad * 2;
     const innerH = h - pad * 2;
+    if (innerW <= 0 || innerH <= 0) return;
 
-    const pairs = this.baMetric() === 'hr' ? this.baHrPairs : this.baRrPairs;
+    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#e2e8f0');
+    const textColor = this.canvasToken(canvas, '--md-sys-color-on-surface-variant', '#64748b');
+    const errorColor = this.canvasToken(canvas, '--md-sys-color-error', '#ba1a1a');
+    const warnColor = this.canvasToken(canvas, '--md-sys-color-tertiary', '#b45309');
+    const okColor = this.canvasToken(canvas, '--md-sys-color-primary', '#166534');
+    const surfaceColor = this.canvasToken(canvas, '--md-sys-color-surface', '#ffffff');
+
+    const rawPairs = this.baMetric() === 'hr' ? this.baHrPairs() : this.baRrPairs();
+    const pairs = rawPairs.filter(p => Number.isFinite(p.mean) && Number.isFinite(p.diff));
     if (pairs.length === 0) {
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = textColor;
       ctx.font = '13px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1611,24 +1689,23 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const maxY = maxAbsDiff + 2;
     const rangeY = Math.max(1, maxY - minY);
 
-    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#e2e8f0');
-    const textColor = this.canvasToken(canvas, '--md-sys-color-on-surface-variant', '#64748b');
     ctx.strokeStyle = outlineColor;
     ctx.lineWidth = 1;
 
-    // Draw horizontal grid lines and Y-axis labels
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = textColor;
     ctx.font = '10px sans-serif';
 
     const yZero = pad + innerH - ((0 - minY) / rangeY) * innerH;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.save();
+    ctx.strokeStyle = outlineColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(pad, yZero);
     ctx.lineTo(w - pad, yZero);
     ctx.stroke();
+    ctx.restore();
 
     const stats = this.baStats();
     if (stats) {
@@ -1636,7 +1713,9 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       const yHi = pad + innerH - ((stats.hi - minY) / rangeY) * innerH;
       const yLo = pad + innerH - ((stats.lo - minY) / rangeY) * innerH;
 
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+      ctx.save();
+      ctx.strokeStyle = errorColor;
+      ctx.globalAlpha = 0.85;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 3]);
       ctx.beginPath();
@@ -1644,18 +1723,20 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       ctx.lineTo(w - pad, yMean);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.9)';
+      ctx.fillStyle = errorColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`Mean Bias: ${stats.meanDiff.toFixed(2)}`, pad + 4, yMean - 2);
 
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.8)';
+      ctx.strokeStyle = warnColor;
+      ctx.globalAlpha = 0.85;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(pad, yHi);
       ctx.lineTo(w - pad, yHi);
       ctx.stroke();
+      ctx.fillStyle = warnColor;
       ctx.fillText(`+1.96 SD: ${stats.hi.toFixed(2)}`, pad + 4, yHi - 2);
 
       ctx.beginPath();
@@ -1663,27 +1744,26 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       ctx.lineTo(w - pad, yLo);
       ctx.stroke();
       ctx.fillText(`-1.96 SD: ${stats.lo.toFixed(2)}`, pad + 4, yLo + 10);
-
-      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     pairs.forEach(p => {
       const cx = pad + ((p.mean - minX) / rangeX) * innerW;
       const cy = pad + innerH - ((p.diff - minY) / rangeY) * innerH;
 
-      let color = '#94a3b8';
+      let color = textColor;
       if (Number.isFinite(p.pqi)) {
-        if (p.pqi > 0.3) color = '#16a34a';
-        else if (p.pqi >= 0.15) color = '#f59e0b';
-        else color = '#dc2626';
+        if (p.pqi > 0.3) color = okColor;
+        else if (p.pqi >= 0.15) color = warnColor;
+        else color = errorColor;
       }
 
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = surfaceColor;
+      ctx.lineWidth = 0.75;
       ctx.stroke();
     });
   }

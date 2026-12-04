@@ -35,8 +35,8 @@
 .settings-card {
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--rv-r1, 22px) !important;
-  transition: border-color 280ms cubic-bezier(0.16, 1, 0.3, 1), background-color 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: var(--rv-r1, 12px) !important;
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
   overflow: hidden;
 }
 
@@ -295,6 +295,7 @@ mat-button-toggle {
 .threshold-value {
   font-size: 0.875rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-primary);
   background: var(--md-sys-color-primary-container);
   padding: 2px 8px;
@@ -320,8 +321,9 @@ mat-button-toggle {
   padding: 6px;
   text-align: center;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   outline: none;
-  transition: border-color 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .num-input:focus {
@@ -385,6 +387,7 @@ mat-button-toggle {
 .audio-label {
   font-size: 0.85rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   min-width: 80px;
   text-align: right;
 }
@@ -449,12 +452,11 @@ mat-button-toggle {
   height: 28px;
   border-radius: 50%;
   border: 2px solid var(--md-sys-color-outline-variant);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .color-preview-swatch:hover {
-  transform: scale(1.1);
+  border-color: var(--md-sys-color-primary);
 }
 
 .color-input {
@@ -498,16 +500,13 @@ mat-button-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
-             border-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
-             box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+              box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
   outline: none;
 }
 
 .swatch-btn:hover {
-  transform: scale(1.12);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  border-color: var(--md-sys-color-outline);
 }
 
 .swatch-btn:focus-visible {
@@ -518,7 +517,6 @@ mat-button-toggle {
 .swatch-btn.active {
   border-color: var(--md-sys-color-on-surface);
   box-shadow: 0 0 0 2px var(--md-sys-color-surface), 0 0 0 4px var(--md-sys-color-on-surface);
-  transform: scale(1.08);
 }
 
 .swatch-check {
@@ -630,7 +628,7 @@ mat-button-toggle {
 }
 
 .update-icon {
-  color: var(--md-sys-color-primary, #6750a4);
+  color: var(--md-sys-color-primary);
 }
 
 .update-title-text {
@@ -893,6 +891,7 @@ mat-button-toggle {
 .data-meter-header strong {
   color: var(--md-sys-color-on-surface);
   font-family: var(--rvt-mono-font, ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
   font-size: 0.95rem;
 }
 
@@ -928,10 +927,10 @@ mat-button-toggle {
   min-width: 3px;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--md-sys-color-primary), var(--md-sys-color-tertiary, var(--md-sys-color-primary)));
+  background: var(--md-sys-color-primary);
 }
 
-/* Embedded about/report-issue cards mounted inside the About & Legal card */
+/* Embedded about/report-issue sections rendered flat with hairline dividers inside About & Legal */
 .settings-mounted-card {
   display: block;
   min-width: 0;
@@ -945,28 +944,33 @@ mat-button-toggle {
   display: block;
 }
 
+.embedded-mounted-card + .embedded-mounted-card {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding-top: 0.9rem;
+}
+
 :host ::ng-deep .embedded-mounted-card .settings-card {
-  border: 1px solid var(--md-sys-color-outline-variant) !important;
-  border-left: 1px solid var(--md-sys-color-outline-variant) !important;
-  border-radius: 8px !important;
-  background: var(--md-sys-color-surface-container-low) !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
   box-shadow: none !important;
 }
 
 :host ::ng-deep .embedded-mounted-card mat-card-header {
-  padding: 0.95rem 1rem 0.2rem !important;
+  padding: 0.25rem 0 0.5rem !important;
 }
 
 :host ::ng-deep .embedded-mounted-card mat-card-content {
-  padding: 0.9rem 1rem 1rem !important;
+  padding: 0.5rem 0 0.25rem !important;
 }
 
 :host ::ng-deep app-report-issue-card .report-issue-card {
-  background: var(--md-sys-color-surface-container-low) !important;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-left: 4px solid var(--md-sys-color-error, #ba1a1a);
-  border-radius: 8px !important;
-  overflow: hidden;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible;
 }
 
 :host ::ng-deep app-report-issue-card .card-avatar {
@@ -980,7 +984,7 @@ mat-button-toggle {
 }
 
 :host ::ng-deep app-report-issue-card mat-card-header {
-  padding: 0.95rem 1rem 0.2rem;
+  padding: 0.25rem 0 0.5rem;
 }
 
 :host ::ng-deep app-report-issue-card mat-card-title {
@@ -995,10 +999,10 @@ mat-button-toggle {
 }
 
 :host ::ng-deep app-report-issue-card mat-card-content {
-  padding: 0.9rem 1rem 1rem !important;
+  padding: 0.5rem 0 0.25rem !important;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 /* Search empty state */
@@ -1035,8 +1039,7 @@ mat-button-toggle {
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  transition: background-color 0.25s var(--ease, ease), border-color 0.25s var(--ease, ease),
-    transform 0.15s var(--ease, ease);
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .palette-option:hover:not(.active) {
@@ -1044,7 +1047,7 @@ mat-button-toggle {
 }
 
 .palette-option:active {
-  transform: scale(0.99);
+  background: var(--md-sys-color-surface-container);
 }
 
 .palette-option.active {

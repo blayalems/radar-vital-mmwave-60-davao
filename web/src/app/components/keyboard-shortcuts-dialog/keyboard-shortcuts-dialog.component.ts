@@ -9,7 +9,6 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatButtonModule, MatDialogModule, MatListModule, MatIconModule],
   template: `
     <h2 mat-dialog-title class="shortcuts-title">
-      <mat-icon>keyboard</mat-icon>
       Keyboard Shortcuts
     </h2>
     <mat-dialog-content class="shortcuts-content">
@@ -26,17 +25,14 @@ import { MatIconModule } from '@angular/material/icon';
       </mat-list>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-flat-button type="button" (click)="dialogRef.close()">Dismiss</button>
+      <button mat-flat-button type="button" cdkFocusInitial (click)="dialogRef.close()">Dismiss</button>
     </mat-dialog-actions>
   `,
   styles: [`
     .shortcuts-title {
-      display: flex;
-      align-items: center;
-      gap: 12px;
       margin: 0;
       padding: 16px 24px;
-      font-family: 'Inter', 'Roboto', sans-serif;
+      font-family: var(--rvt-ui-font, 'Inter', sans-serif);
     }
     .shortcuts-content {
       max-height: min(70vh, 660px);
@@ -68,7 +64,9 @@ import { MatIconModule } from '@angular/material/icon';
     .shortcut-desc {
       display: inline-flex;
       flex-direction: column;
-      font-family: 'Inter', 'Roboto', sans-serif;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-family: var(--rvt-ui-font, 'Inter', sans-serif);
       color: var(--md-sys-color-on-surface-variant, #64748b);
     }
     .shortcut-desc small {
@@ -80,10 +78,10 @@ import { MatIconModule } from '@angular/material/icon';
       border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
       border-radius: 4px;
       padding: 2px 6px;
-      font-family: monospace;
+      font-family: var(--rvt-mono-font, monospace);
+      font-variant-numeric: tabular-nums;
       font-size: 13px;
       color: var(--md-sys-color-on-surface, #0f172a);
-      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -99,10 +97,10 @@ export class KeyboardShortcutsDialogComponent {
     { keys: 'Ctrl+Shift+C', description: 'Copy operator summary' },
     { keys: 'D', description: 'Toggle demo mode (simulated vitals)' },
     { keys: '1 - 5', description: 'Go to Home, Live, Report, Help or Settings' },
-    { keys: 'H / L / R / W / S', description: 'View aliases', context: 'S opens Settings outside Live.' },
+    { keys: 'H / L / R / W / S / ,', description: 'View shortcuts', context: 'S opens Settings outside Live; , opens Settings anywhere.' },
     { keys: 'Alt+1 - Alt+6', description: 'Switch Live tabs' },
     { keys: 'Alt+7 / 8 / 9 / 0', description: 'Select 30s / 60s / 120s / Max trend window', context: 'Live only.' },
-    { keys: '[ / Alt+\\', description: 'Collapse or expand desktop sidebar' },
+    { keys: '[ / Alt+\\ / M', description: 'Collapse or expand desktop sidebar', context: 'M works outside Live (Live reserves M for Motion tag).' },
     { keys: 'T', description: 'Cycle light, dark, night and high contrast themes' },
     { keys: 'Shift+F', description: 'Toggle Simple and Advanced live presentation' },
     { keys: 'Space', description: 'Pause or resume the telemetry display', context: 'Live only.' },

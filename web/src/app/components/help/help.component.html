@@ -25,7 +25,7 @@
       <mat-form-field appearance="outline" class="search-field">
         <mat-label>Search help, telemetry fields, errors or shortcuts</mat-label>
         <mat-icon matPrefix>search</mat-icon>
-        <input matInput [value]="searchQuery()" (input)="updateSearch($event)" placeholder="e.g. stale, BLE coverage, contract mismatch" aria-label="Search the playbook">
+        <input matInput [value]="searchQuery()" (input)="updateSearch($event)" placeholder="Search: stale, BLE coverage, contract mismatch" aria-label="Search the playbook">
       </mat-form-field>
       <span class="shortcut-tip"><kbd>Ctrl K</kbd> commands | <kbd>Alt 1-6</kbd> live tabs</span>
     </div>
@@ -48,8 +48,33 @@
   <div class="help-layout">
     <section class="help-accordion-content" aria-label="Help topics">
       @for (entry of filteredEntries(); track entry.id) {
-        @if (selectedTopic() === entry.id) {
-          <mat-card class="faq-panel selected-topic-card" [attr.data-help-selected-topic]="entry.id">
+        @if (selectedTopic() === entry.id && !expandedTopics().has(entry.id)) {
+          <section class="selected-topic-spotlight" [attr.data-help-selected-topic]="entry.id" aria-label="Selected help topic">
+            <h3 class="spotlight-title">{{ entry.title }}</h3>
+            <div class="faq-body-text spotlight-body">
+              <strong>{{ entry.summary }}</strong>
+              @if (entry.detail) { <p>{{ entry.detail }}</p> }
+              @if (advancedMode() && entry.advanced) {
+                <div class="advanced-note"><mat-icon>science</mat-icon><span>{{ entry.advanced }}</span></div>
+              }
+            </div>
+          </section>
+        }
+      }
+      <mat-accordion class="help-accordion" multi>
+        @for (entry of filteredEntries(); track entry.id) {
+          <mat-expansion-panel
+            class="faq-panel"
+            [expanded]="expandedTopics().has(entry.id)"
+            (opened)="setPanelExpanded(entry.id, true)"
+            (closed)="setPanelExpanded(entry.id, false)"
+            [attr.data-help-topic]="entry.id">
+            <mat-expansion-panel-header>
+              <mat-panel-title class="faq-title">
+                <mat-icon class="faq-category-icon">{{ entry.category === 'truthfulness' ? 'fact_check' : entry.category === 'shortcuts' ? 'keyboard' : 'menu_book' }}</mat-icon>
+                {{ entry.title }}
+              </mat-panel-title>
+            </mat-expansion-panel-header>
             <div class="faq-body-text">
               <strong>{{ entry.summary }}</strong>
               @if (entry.detail) { <p>{{ entry.detail }}</p> }
@@ -57,27 +82,6 @@
                 <div class="advanced-note"><mat-icon>science</mat-icon><span>{{ entry.advanced }}</span></div>
               }
             </div>
-          </mat-card>
-        }
-      }
-      <mat-accordion class="help-accordion" multi>
-        @for (entry of filteredEntries(); track entry.id) {
-          <mat-expansion-panel class="faq-panel" [expanded]="selectedTopic() === entry.id" [attr.data-help-topic]="entry.id">
-            <mat-expansion-panel-header>
-              <mat-panel-title class="faq-title">
-                <mat-icon class="faq-category-icon">{{ entry.category === 'truthfulness' ? 'fact_check' : entry.category === 'shortcuts' ? 'keyboard' : 'menu_book' }}</mat-icon>
-                {{ entry.title }}
-              </mat-panel-title>
-            </mat-expansion-panel-header>
-            @if (selectedTopic() !== entry.id) {
-              <div class="faq-body-text">
-                <strong>{{ entry.summary }}</strong>
-                @if (entry.detail) { <p>{{ entry.detail }}</p> }
-                @if (advancedMode() && entry.advanced) {
-                  <div class="advanced-note"><mat-icon>science</mat-icon><span>{{ entry.advanced }}</span></div>
-                }
-              </div>
-            }
           </mat-expansion-panel>
         }
       </mat-accordion>
@@ -179,16 +183,16 @@
           <mat-panel-title>Recovery Checklists</mat-panel-title>
           <mat-panel-description>Trainer and sensor fault steps</mat-panel-description>
         </mat-expansion-panel-header>
-        <mat-accordion multi>
+        <div class="recovery-checklists-list">
           @for (issue of filteredTroubleshooting(); track issue.id) {
-            <mat-expansion-panel class="faq-panel">
-              <mat-expansion-panel-header><mat-panel-title>{{ issue.title }}</mat-panel-title></mat-expansion-panel-header>
+            <section class="recovery-checklist-item">
+              <h4>{{ issue.title }}</h4>
               <mat-list>
                 @for (step of issue.steps; track $index) { <mat-list-item>{{ $index + 1 }}. {{ step }}</mat-list-item> }
               </mat-list>
-            </mat-expansion-panel>
+            </section>
           }
-        </mat-accordion>
+        </div>
       </mat-expansion-panel>
     }
 

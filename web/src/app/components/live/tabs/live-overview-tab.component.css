@@ -24,7 +24,7 @@
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
-  border-radius: var(--rv-r1, 22px);
+  border-radius: var(--rv-r1, 12px);
   background: var(--md-sys-color-surface-container-lowest, #ffffff);
 }
 
@@ -34,7 +34,7 @@
   width: 38px;
   height: 38px;
   flex: 0 0 38px;
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   background: var(--md-sys-color-secondary-container, #e3edf8);
   color: var(--md-sys-color-primary, #36618e);
   font-size: 22px;
@@ -89,7 +89,7 @@
 .diagnostics-card,
 .diagnostics-mini-card,
 .bland-altman-card {
-  border-radius: var(--rv-r1, 22px) !important;
+  border-radius: var(--rv-r1, 12px) !important;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   box-shadow: none !important;
   padding: 16px;
@@ -141,7 +141,7 @@
   width: 100%;
   min-height: 110px;
   padding: 12px;
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   background: var(--md-sys-color-surface-container-low, #f8fafc);
   font-family: inherit;
@@ -170,8 +170,8 @@
   font-size: 0.75rem !important;
   font-weight: 600 !important;
   padding: 0 14px !important;
-  transition: transform .25s cubic-bezier(0.2, 0, 0, 1),
-              background-color .25s cubic-bezier(0.2, 0, 0, 1) !important;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 180ms cubic-bezier(0.2, 0, 0, 1) !important;
 }
 
 .tag-btn:active {
@@ -206,7 +206,7 @@
 }
 
 .target-plot-panel {
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   background: var(--md-sys-color-surface-container-lowest, #f8fafc);
   border: 1px solid var(--md-sys-color-outline-variant, #e2e8f0);
   padding: 14px;
@@ -223,12 +223,10 @@
   margin-bottom: 10px;
 }
 
-.eyebrow {
+.spatial-section-label {
   color: var(--md-sys-color-on-surface-variant, #64748b);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .status-pill {
@@ -269,7 +267,7 @@
 .spatial-kpis div {
   min-width: 0;
   padding: 12px 8px;
-  border-radius: var(--rv-r2, 14px);
+  border-radius: var(--rv-r2, 8px);
   text-align: center;
   background: var(--md-sys-color-surface-container-low, #f1f5f9);
 }
@@ -284,6 +282,7 @@
 .spatial-kpis strong {
   color: var(--md-sys-color-primary, #0061a4);
   font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .spatial-kpis .hr-accent strong {

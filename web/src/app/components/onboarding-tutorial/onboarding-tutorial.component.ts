@@ -52,16 +52,16 @@ function buildSteps(platform: TutorialPlatform): TutorialStep[] {
     },
     {
       icon: 'home',
-      title: 'Home — Preflight &amp; Placement',
+      title: 'Home: Preflight &amp; Placement',
       body:
         'Before every session, open <strong>Home</strong> and run the hardware preflight ' +
         'checklist. Place the mmWave sensor so the subject falls within the highlighted ' +
-        '<strong>Sweet spot</strong> (40 – 100 cm) shown in the Radar Scope card. ' +
+        '<strong>Sweet spot</strong> (40–100 cm) shown in the Radar Scope card. ' +
         'A green <em>Sweet spot</em> chip confirms ideal placement.'
     },
     {
       icon: 'monitor_heart',
-      title: 'Live View — Monitoring',
+      title: 'Live View: Monitoring',
       body:
         'The <strong>Live</strong> tab streams real-time heart rate and respiration. ' +
         'Watch the <strong>quality and freshness badges</strong> in the KPI cards for ' +
@@ -71,7 +71,7 @@ function buildSteps(platform: TutorialPlatform): TutorialStep[] {
     },
     {
       icon: 'assignment',
-      title: 'Report — Quality &amp; Sign-off',
+      title: 'Report: Quality &amp; Sign-off',
       body:
         'After a session, open <strong>Report</strong> to review the quality scorecard: ' +
         'PQI lock %, session quality score, and per-metric gates. Add operator notes, ' +
@@ -96,22 +96,15 @@ function buildSteps(platform: TutorialPlatform): TutorialStep[] {
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
   template: `
     <mat-dialog-content class="tutorial-content">
-      <section class="tutorial-hero" [attr.aria-label]="'Onboarding step ' + (currentIndex() + 1) + ' of ' + steps().length">
-        <div class="radar-scene" aria-hidden="true">
-          <span class="radar-ring ring-one"></span>
-          <span class="radar-ring ring-two"></span>
-          <span class="radar-ring ring-three"></span>
-          <span class="radar-sweep"></span>
-          <span class="radar-dot dot-one"></span>
-          <span class="radar-dot dot-two"></span>
-          <span class="radar-dot dot-three"></span>
-          <span class="radar-mark">
-            <mat-icon>{{ currentStep().icon }}</mat-icon>
-          </span>
-        </div>
-
+      <section
+        class="tutorial-hero"
+        id="tutorial-tabpanel"
+        role="tabpanel"
+        [attr.aria-labelledby]="'tutorial-tab-' + currentIndex()"
+        [attr.aria-label]="'Onboarding step ' + (currentIndex() + 1) + ' of ' + steps().length"
+      >
         <div class="tutorial-copy">
-          <p class="tutorial-eyebrow">First-run orientation · Step {{ currentIndex() + 1 }} of {{ steps().length }}</p>
+          <p class="tutorial-step-counter">Step {{ currentIndex() + 1 }} of {{ steps().length }}</p>
           <h2 class="tutorial-title" [innerHTML]="currentStep().title"></h2>
           <p class="tutorial-body" [innerHTML]="currentStep().body"></p>
         </div>
@@ -121,14 +114,17 @@ function buildSteps(platform: TutorialPlatform): TutorialStep[] {
         <span [style.width.%]="progressPercent()"></span>
       </div>
 
-      <div class="tutorial-step-strip" role="tablist" aria-label="Tutorial progress">
+      <div class="tutorial-step-strip" role="tablist" aria-label="Tutorial steps">
         @for (step of steps(); track $index) {
           <button
             role="tab"
             type="button"
             class="step-pill"
+            [id]="'tutorial-tab-' + $index"
             [class.active]="$index === currentIndex()"
             [attr.aria-selected]="$index === currentIndex()"
+            aria-controls="tutorial-tabpanel"
+            [attr.tabindex]="$index === currentIndex() ? 0 : -1"
             [attr.aria-label]="'Step ' + ($index + 1) + ' of ' + steps().length"
             (click)="goToStep($index)"
           >
@@ -244,14 +240,13 @@ export class OnboardingTutorialComponent implements OnInit {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'ArrowRight') {
       event.preventDefault();
-      if (this.isLastStep()) {
-        this.done();
-      } else {
+      if (!this.isLastStep()) {
         this.next();
       }
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
       this.back();
     }

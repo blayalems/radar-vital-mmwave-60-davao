@@ -160,8 +160,9 @@ export class StateService {
     effect(() => {
       const scope = this.storageScope();
       if (scope !== this.activeStorageScope) {
+        const previousScope = this.activeStorageScope;
         this.activeStorageScope = scope;
-        void this.hydrateScopedRecords(scope);
+        void this.hydrateScopedRecords(scope, previousScope);
       }
     });
 
@@ -411,27 +412,50 @@ export class StateService {
     return this.sourceMode.setAutomaticDemoActive(enabled);
   }
 
-  private async hydrateScopedRecords(scope: StorageScope): Promise<void> {
+  private async hydrateScopedRecords(scope: StorageScope, previousScope: StorageScope | '' = ''): Promise<void> {
     const generation = ++this.hydrationGeneration;
     this.scopedHydrated = false;
-    const [snaps, snapNotes, alertPins, alerts, sessionNotes, signoffs, sessions] = await Promise.all([
-      this.persistence.get<SnapshotRecord[]>('snapshots', scope),
-      this.persistence.get<Record<string, string>>('snap-notes', scope),
-      this.persistence.get<string[]>('settings-backup', `${scope}:alert-pins`),
-      this.persistence.get<AlertEvent[]>('alert-history', scope),
-      this.persistence.get<Record<string, string>>('session-notes', scope),
-      this.persistence.get<Record<string, SessionSignoff>>('session-notes', `${scope}:signoffs`),
-      scope === 'demo' ? this.persistence.get<SessionRecord[]>('sessions', 'demo') : Promise.resolve(undefined)
-    ]);
-    if (generation !== this.hydrationGeneration) return;
-    this.snaps.set(Array.isArray(snaps) ? snaps : []);
-    this.snapNotes.set(snapNotes || {});
-    this.alertPins.set(Array.isArray(alertPins) ? alertPins : []);
-    this.alertHistory.set(Array.isArray(alerts) ? alerts : []);
-    this.sessionNotes.set(sessionNotes || {});
-    this.sessionSignoffs.set(signoffs || {});
-    if (scope === 'demo' && Array.isArray(sessions)) this.sessionItems.set(sessions);
-    this.scopedHydrated = true;
+    const leavingDemo = previousScope === 'demo' || this.sessionItems().some(
+      item => Boolean(item?.sandbox) || String(item?.session_id || '').startsWith('sandbox_')
+    );
+    if (scope !== 'demo' && leavingDemo) {
+      this.sessionItems.set([]);
+    } else if (scope === 'demo' && previousScope === 'live') {
+      this.sessionItems.set([]);
+    }
+    try {
+      const [snaps, snapNotes, alertPins, alerts, sessionNotes, signoffs, sessions] = await Promise.all([
+        this.persistence.get<SnapshotRecord[]>('snapshots', scope),
+        this.persistence.get<Record<string, string>>('snap-notes', scope),
+        this.persistence.get<string[]>('settings-backup', `${scope}:alert-pins`),
+        this.persistence.get<AlertEvent[]>('alert-history', scope),
+        this.persistence.get<Record<string, string>>('session-notes', scope),
+        this.persistence.get<Record<string, SessionSignoff>>('session-notes', `${scope}:signoffs`),
+        scope === 'demo' ? this.persistence.get<SessionRecord[]>('sessions', 'demo') : Promise.resolve(undefined)
+      ]);
+      if (generation !== this.hydrationGeneration) return;
+      this.snaps.set(Array.isArray(snaps) ? snaps : []);
+      this.snapNotes.set(snapNotes || {});
+      this.alertPins.set(Array.isArray(alertPins) ? alertPins : []);
+      this.alertHistory.set(Array.isArray(alerts) ? alerts : []);
+      this.sessionNotes.set(sessionNotes || {});
+      this.sessionSignoffs.set(signoffs || {});
+      if (scope === 'demo' && Array.isArray(sessions)) this.sessionItems.set(sessions);
+    } catch (error) {
+      console.warn(`Failed to hydrate ${scope} records from IndexedDB`, error);
+      if (generation === this.hydrationGeneration && previousScope !== '') {
+        this.snaps.set([]);
+        this.snapNotes.set({});
+        this.alertPins.set([]);
+        this.alertHistory.set([]);
+        this.sessionNotes.set({});
+        this.sessionSignoffs.set({});
+      }
+    } finally {
+      if (generation === this.hydrationGeneration) {
+        this.scopedHydrated = true;
+      }
+    }
   }
 
   pushAlert(message: string, severity: AlertSeverity = 'warn', source = 'telemetry', seekTimestamp?: number) {

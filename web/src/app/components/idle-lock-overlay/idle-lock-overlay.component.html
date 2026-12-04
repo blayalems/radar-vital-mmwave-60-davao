@@ -6,10 +6,6 @@
     @if (auth.bootstrapping() || isAddingNewOperator()) {
     <div class="onboarding-flow">
       <div class="lock-header">
-        <div class="lock-icon">
-          <span class="material-symbols-rounded">person_add</span>
-        </div>
-        <p class="eyebrow">First-run setup</p>
         <h2 id="idleLockTitle">Create Operator</h2>
         <p class="lock-copy">Create a profile and PIN to secure access to the Radar Vital Console.</p>
       </div>
@@ -41,7 +37,7 @@
           <p class="section-label">Choose a 6-Digit PIN</p>
           <app-pin-keyboard
             [autoSubmit]="false"
-            [keyboardEnabled]="false"
+            [keyboardEnabled]="true"
             [error]="auth.loginError()"
             [loading]="auth.loading()"
             (pinChange)="onboardingPin = $event">
@@ -74,10 +70,6 @@
       @if (resetStep() === 'select-operator') {
       <div class="reset-flow">
         <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">lock_reset</span>
-          </div>
-          <p class="eyebrow">PIN recovery</p>
           <h2 id="idleLockTitle">Select Operator</h2>
         </div>
         <div class="profiles-list-container">
@@ -102,10 +94,6 @@
       @if (resetStep() === 'enter-code') {
       <div class="reset-flow">
         <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">key</span>
-          </div>
-          <p class="eyebrow">PIN recovery</p>
           <h2 id="idleLockTitle">Enter Recovery Code</h2>
           <p class="lock-copy">
             Enter the recovery code for <strong>{{ resetOperator()?.display_name }}</strong>.
@@ -119,11 +107,11 @@
               (input)="recoveryCode = inputValue($event)"
               placeholder="XXXX-XXXX-XXXX"
               autocomplete="off"
-              style="text-transform: uppercase; font-family: monospace; letter-spacing: 0.1em;">
+              style="text-transform: uppercase; font-family: var(--rvt-mono-font, monospace); letter-spacing: 0.1em;">
             <mat-hint>Format: XXXX-XXXX-XXXX</mat-hint>
           </mat-form-field>
           @if (resetError()) {
-          <div class="error-text">{{ resetError() }}</div>
+          <div class="error-text" role="alert">{{ resetError() }}</div>
           }
         </div>
         <div class="actions-row">
@@ -139,10 +127,6 @@
       @if (resetStep() === 'enter-new-pin') {
       <div class="reset-flow">
         <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">lock_reset</span>
-          </div>
-          <p class="eyebrow">PIN recovery</p>
           <h2 id="idleLockTitle">New PIN</h2>
           <p class="lock-copy">Choose a new 6-digit PIN for <strong>{{ resetOperator()?.display_name }}</strong>.</p>
         </div>
@@ -170,13 +154,9 @@
       }
 
       <!-- 2d. Host-reset PIN entry (loopback / EXE only) -->
-      @if (resetStep() === 'host-reset-pin') {
+      @if (resetStep() === 'host-reset-pin' && resetOperator()) {
       <div class="reset-flow">
         <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">computer</span>
-          </div>
-          <p class="eyebrow">Host reset</p>
           <h2 id="idleLockTitle">Reset from This Computer</h2>
           <p class="lock-copy">
             Set a new PIN for <strong>{{ resetOperator()?.display_name }}</strong>.
@@ -207,70 +187,64 @@
       </div>
       }
 
-    <div class="login-flow" [class.hidden]="resetStep() !== 'idle'">
-      <!-- Operator Selection Screen (when multiple exist and none selected) -->
-      @if (!selectedOperator()) {
-      <div class="select-operator-screen">
-        <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">lock</span>
+      @if (resetStep() === 'idle') {
+      <div class="login-flow">
+        <!-- Operator Selection Screen (when multiple exist and none selected) -->
+        @if (!selectedOperator()) {
+        <div class="select-operator-screen">
+          <div class="lock-header">
+            <h2 id="idleLockTitle">Select Operator</h2>
           </div>
-          <p class="eyebrow">Authentication required</p>
-          <h2 id="idleLockTitle">Select Operator</h2>
-        </div>
 
-        <div class="profiles-list-container">
-          <div class="profiles-list" role="listbox" aria-label="Operator profiles">
-            @for (op of auth.profiles(); track op.operator_id) {
-            <button mat-button type="button" class="profile-row" (click)="selectOperator(op)">
-              <div class="list-item-content">
-                <span class="avatar-sm">{{ op.initials }}</span>
-                <span class="name-text">{{ op.display_name }}</span>
-              </div>
+          <div class="profiles-list-container">
+            <div class="profiles-list" role="listbox" aria-label="Operator profiles">
+              @for (op of auth.profiles(); track op.operator_id) {
+              <button mat-button type="button" class="profile-row" (click)="selectOperator(op)">
+                <div class="list-item-content">
+                  <span class="avatar-sm">{{ op.initials }}</span>
+                  <span class="name-text">{{ op.display_name }}</span>
+                </div>
+              </button>
+              }
+            </div>
+          </div>
+
+        </div>
+        }
+
+        <!-- PIN Keyboard Screen for selected Operator -->
+        @if (selectedOperator()) {
+        <div class="pin-entry-screen">
+          <div class="lock-header">
+            <h2 id="idleLockTitle">Enter PIN</h2>
+          </div>
+
+          <app-pin-keyboard
+            #pinKeyboard
+            [operator]="selectedOperator()"
+            [showCancel]="true"
+            [keyboardEnabled]="true"
+            [error]="auth.loginError()"
+            [loading]="auth.loading()"
+            [lockoutSeconds]="auth.lockoutForOperator(selectedOperator()?.operator_id)"
+            (submitPin)="handlePinSubmit($event)"
+            (cancel)="deselectOperator()">
+          </app-pin-keyboard>
+
+          <div class="forgot-pin-row">
+            <button mat-button type="button" class="forgot-pin-link" (click)="startForgotPin()">
+              Forgot PIN?
+            </button>
+            @if (isExeHost()) {
+            <button mat-button type="button" class="forgot-pin-link host-reset-link" (click)="startHostReset()">
+              Reset from this computer
             </button>
             }
           </div>
         </div>
-
+        }
       </div>
       }
-
-      <!-- PIN Keyboard Screen for selected Operator -->
-      @if (selectedOperator()) {
-      <div class="pin-entry-screen">
-        <div class="lock-header">
-          <div class="lock-icon">
-            <span class="material-symbols-rounded">lock</span>
-          </div>
-          <p class="eyebrow">Unlock dashboard</p>
-          <h2 id="idleLockTitle">Enter PIN</h2>
-        </div>
-
-        <app-pin-keyboard
-          #pinKeyboard
-          [operator]="selectedOperator()"
-          [showCancel]="true"
-          [keyboardEnabled]="resetStep() === 'idle'"
-          [error]="auth.loginError()"
-          [loading]="auth.loading()"
-          [lockoutSeconds]="auth.lockoutForOperator(selectedOperator()?.operator_id)"
-          (submitPin)="handlePinSubmit($event)"
-          (cancel)="deselectOperator()">
-        </app-pin-keyboard>
-
-        <div class="forgot-pin-row">
-          <button mat-button type="button" class="forgot-pin-link" (click)="startForgotPin()">
-            Forgot PIN?
-          </button>
-          @if (isExeHost()) {
-          <button mat-button type="button" class="forgot-pin-link host-reset-link" (click)="startHostReset()">
-            Reset from this computer
-          </button>
-          }
-        </div>
-      </div>
-      }
-    </div>
     }
 
   </div>

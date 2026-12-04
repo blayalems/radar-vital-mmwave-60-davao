@@ -7,7 +7,7 @@
           <mat-icon>cloud_off</mat-icon>
         </div>
         <div class="server-blocker-copy">
-          <p class="eyebrow">Python server</p>
+          <p class="server-blocker-kicker">Python server</p>
           <h2 id="serverBlockerTitle">Live telemetry is disconnected</h2>
           <p>
             Demo mode is off, so this view will not synthesize vitals while the Python trainer API is unreachable.
@@ -40,7 +40,7 @@
   <mat-card class="command-strip-card">
     <div class="command-strip-inner">
       <div class="session-timer-group">
-        <span class="timer-dot animate-pulse" aria-hidden="true"></span>
+        <span class="timer-dot" [class.recording-dot]="state.lastPayload()?.meta?.status === 'running'" aria-hidden="true"></span>
         <div class="timer-meta">
           <strong>
             {{ state.lastPayload()?.meta?.status === 'running'
@@ -76,7 +76,7 @@
           }
           @if (motionActive()) {
             <span class="status-chip motion-chip" [class.stale-dim]="state.telemetryStale()">
-              <mat-icon aria-hidden="true">directions_run</mat-icon>Motion - holding
+              <mat-icon aria-hidden="true">directions_run</mat-icon>Motion · holding
             </span>
           }
           @if (liveVerdictLabel(); as verdictLabel) {
@@ -91,19 +91,19 @@
         <!-- PAUSE / RESUME BUTTON -->
         <button mat-flat-button (click)="togglePause()" class="mat-tonal-button cmd-btn" [attr.aria-label]="state.paused() ? 'Resume stream' : 'Pause stream'">
           <mat-icon>{{ state.paused() ? 'play_arrow' : 'pause' }}</mat-icon>
-          {{ state.paused() ? 'Resume' : 'Pause' }}
+          {{ (state.paused() ? 'live.resumeAction' : 'live.pauseAction') | translate:i18n.locale():i18n.revision() }}
         </button>
 
         <!-- PIN SNAPSHOT -->
         <button mat-flat-button (click)="captureSnapshot()" [disabled]="!state.lastPayload()" class="mat-tonal-button cmd-btn" aria-label="Pin Snapshot">
           <mat-icon>bookmark_add</mat-icon>
-          Snapshot
+          {{ 'live.snapshotAction' | translate:i18n.locale():i18n.revision() }}
         </button>
 
         <!-- STOP RECORDING -->
         <button mat-flat-button color="warn" (click)="stopSession()" [disabled]="state.ctlStopPending() || !canStopSession()" class="cmd-btn stop-btn" aria-label="Stop Session">
           <mat-icon>stop</mat-icon>
-          Stop
+          {{ 'live.stopAction' | translate:i18n.locale():i18n.revision() }}
         </button>
       </div>
     </div>

@@ -31,6 +31,7 @@
     "format": "prettier --write \"scripts/**/*.mjs\" \"tests/**/*.{ts,mjs}\" playwright.config.ts capacitor.config.ts eslint.config.mjs",
     "format:check": "prettier --check \"scripts/**/*.mjs\" \"tests/**/*.{ts,mjs}\" playwright.config.ts capacitor.config.ts eslint.config.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:web": "npm --prefix web exec -- tsc -p web/tsconfig.app.json --noEmit",
     "typecheck:py": "mypy"
   },
   "devDependencies": {

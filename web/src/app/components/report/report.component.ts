@@ -953,16 +953,21 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     const uncertainty = Number(this.tempUncertaintyInput());
     const condition = this.sessionConditionInfo();
-    await this.saveReferenceObservation(sessionId, {
+    const payload: ReferenceObservationInput = {
       kind: 'temperature',
       value: val,
       unit: 'degC',
       device_id: this.tempDeviceIdInput().trim() || 'MLX90614',
       calibration_id: this.tempCalibrationIdInput().trim() || undefined,
-      uncertainty: Number.isFinite(uncertainty) ? uncertainty : undefined,
-      barrier_type: condition.barrierType || 'none',
-      distance_m: condition.distanceM ?? 0.6
-    }, () => {
+      uncertainty: Number.isFinite(uncertainty) ? uncertainty : undefined
+    };
+    if (condition.barrierType) {
+      payload['barrier_type'] = condition.barrierType;
+    }
+    if (condition.distanceM !== null) {
+      payload['distance_m'] = condition.distanceM;
+    }
+    await this.saveReferenceObservation(sessionId, payload, () => {
       this.tempValueInput.set('');
     });
   }
@@ -1536,35 +1541,49 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
 
       const traceLine = (series: Array<number | null>, strokeColor: string) => {
         const count = series.length;
-        if (count < 2) return;
+        if (count === 0) return;
         ctx.beginPath();
         let segmentOpen = false;
-        let segmentCount = 0;
-        const painted: Array<{ x: number; y: number }> = [];
+        let runPoints: Array<{ x: number; y: number }> = [];
+        let drawnSegments = 0;
+        const isolatedPoints: Array<{ x: number; y: number }> = [];
+        const flushRun = () => {
+          if (runPoints.length === 1) {
+            isolatedPoints.push(runPoints[0]);
+          }
+          runPoints = [];
+        };
+
         series.forEach((val, idx) => {
           if (val === null || !Number.isFinite(val)) {
             segmentOpen = false;
+            flushRun();
             return;
           }
-          const x = pad + (idx / (count - 1)) * innerW;
+          const x = count === 1 ? pad + innerW / 2 : pad + (idx / (count - 1)) * innerW;
           const y = pad + innerH - ((val - minV) / diff) * innerH;
           if (!segmentOpen) {
             ctx.moveTo(x, y);
             segmentOpen = true;
           } else {
             ctx.lineTo(x, y);
+            drawnSegments += 1;
           }
-          segmentCount += 1;
-          painted.push({ x, y });
+          runPoints.push({ x, y });
         });
-        if (segmentCount >= 2) {
+        flushRun();
+
+        if (drawnSegments >= 1) {
           ctx.stroke();
-        } else if (painted.length === 1) {
+        }
+        if (isolatedPoints.length > 0) {
           ctx.save();
           ctx.fillStyle = strokeColor;
-          ctx.beginPath();
-          ctx.arc(painted[0].x, painted[0].y, 2.5, 0, Math.PI * 2);
-          ctx.fill();
+          isolatedPoints.forEach((pt) => {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
           ctx.restore();
         }
       };

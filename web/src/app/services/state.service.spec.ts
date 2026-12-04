@@ -169,7 +169,7 @@ describe('StateService', () => {
     expect(service.sessionItems()).toEqual([]);
   });
 
-  it('recovers scopedHydrated via try/finally even if IndexedDB hydration fails', async () => {
+  it('keeps scopedHydrated fail-closed on IndexedDB read errors until retryScopedHydration succeeds', async () => {
     (mockPersistence.get as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('IndexedDB unavailable'));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -177,10 +177,19 @@ describe('StateService', () => {
     TestBed.tick();
     await new Promise(resolve => setTimeout(resolve, 0));
 
+    expect(service.scopedHydrationError()).toBe('IndexedDB unavailable');
     service.pushAlert('Post-failure alert', 'warn', 'unit-test');
     TestBed.tick();
     await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mockPersistence.put).not.toHaveBeenCalled();
 
+    (mockPersistence.get as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    await service.retryScopedHydration();
+    expect(service.scopedHydrationError()).toBeNull();
+
+    service.pushAlert('Recovered alert', 'warn', 'unit-test');
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(mockPersistence.put).toHaveBeenCalledWith('alert-history', 'demo', service.alertHistory());
     warnSpy.mockRestore();
   });

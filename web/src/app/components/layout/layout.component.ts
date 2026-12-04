@@ -165,11 +165,8 @@ export class LayoutComponent implements OnInit {
         return;
       }
 
-      // Trigger signal dependency on live frames while keeping idle timeout armed when paused/demo are off.
-      if (payload === null && !active) {
-        this.isStaleBannerVisible.set(false);
-        return;
-      }
+      // Retain signal dependency on incoming telemetry frames while keeping the timeout armed during active live sessions.
+      void payload;
 
       this.isStaleBannerVisible.set(false);
       this.staleTimer = setTimeout(() => {

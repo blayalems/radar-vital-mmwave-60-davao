@@ -14,9 +14,9 @@
     "@capacitor/android": "^8.3.4",
     "@capacitor/app": "^8.1.0",
     "@capacitor/cli": "^8.3.4",
-    "@capacitor/core": "^8.3.4",
-    "radar-vital-mobile": "file:../.."
+    "@capacitor/core": "^8.3.4"
   },
+  "devDependencies": {},
   "overrides": {
     "cross-spawn": "7.1.2",
     "tar": "8.1.2"

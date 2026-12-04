@@ -3,12 +3,12 @@
  * XIAO ESP32-C6 + MR60BHA2 60 GHz FMCW radar + MLX90614 + HD44780 20x4 LCD
  * + Active Buzzer for audio feedback
  *
- * Firmware release: v16.9.0
+ * Firmware release: v16.10.0
  * CSV schema release: v15.2.0 / trainer contract v12.0.0
  *
 * Manuscript-facing calibration / release notes
 * -------------------------------------------
-* + FW_VERSION is v16.9.0.
+* + FW_VERSION is v16.10.0.
 * + v16.6.3 keeps the v15 serial DATA telemetry prefix and the
 *   a gated BLE bridge path for the v12 dashboard / native app milestone.
 * + ENABLE_BLE defaults to false; with BLE off, the serial DSP path is

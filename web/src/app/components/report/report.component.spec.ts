@@ -564,4 +564,81 @@ describe('ReportComponent request ownership', () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(component.analysisRunning()).toBe(false);
   });
+
+  it('omits synthetic barrier_type and distance_m fallbacks when metadata is absent', async () => {
+    component.selectedSessionId = 'A';
+    component.selectedSummary = { session_id: 'A', condition_id: 'd060_none' };
+    component.tempValueInput.set('36.6');
+    request.mockResolvedValue({ session_id: 'A', references: [] });
+
+    await component.submitTemperatureReference();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    const callInit = request.mock.calls[0][1] as { body: string };
+    const sent = JSON.parse(callInit.body) as Record<string, unknown>;
+    expect(sent['kind']).toBe('temperature');
+    expect(sent['value']).toBe(36.6);
+    expect(sent['barrier_type']).toBeUndefined();
+    expect(sent['distance_m']).toBeUndefined();
+  });
+
+  it('draws isolated points as dots and strokes only real connected line segments in report trend canvases', () => {
+    const strokeWidths: number[] = [];
+    const arcs: Array<{ x: number; y: number }> = [];
+    const fillCalls = vi.fn();
+    const makeCtx = () => {
+      const ctx = {
+        strokeStyle: '',
+        fillStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        font: '',
+        textAlign: '',
+        resetTransform: vi.fn(),
+        scale: vi.fn(),
+        clearRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        setLineDash: vi.fn(),
+        fillText: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        stroke: vi.fn(() => { strokeWidths.push(ctx.lineWidth); }),
+        arc: vi.fn((x: number, y: number) => { arcs.push({ x, y }); }),
+        fill: fillCalls,
+      };
+      return ctx;
+    };
+    const makeCanvas = () => ({
+      clientWidth: 200,
+      clientHeight: 100,
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => makeCtx()),
+    });
+
+    const exposed = component as unknown as {
+      hrReportCanvas: { nativeElement: unknown };
+      rrReportCanvas: { nativeElement: unknown };
+      drawReportTrends: () => void;
+    };
+    exposed.hrReportCanvas = { nativeElement: makeCanvas() };
+    exposed.rrReportCanvas = { nativeElement: makeCanvas() };
+
+    // Sparse series: HR has two isolated points [70, null, 74]; RR has segment + isolated tail [14, 16, null, 18]
+    component.sessionDataRows = [
+      { reported_hr: 70, reported_rr: 14 },
+      { reported_hr: null, reported_rr: 16 },
+      { reported_hr: 74, reported_rr: null },
+      { reported_hr: null, reported_rr: 18 },
+    ];
+    exposed.drawReportTrends();
+
+    // HR ([70, null, 74]): only gridline strokes (lineWidth 1), zero data strokes (lineWidth 2.5), two isolated dots.
+    // RR ([14, 16, null, 18]): one data stroke (lineWidth 2.5) for 14->16, plus one isolated dot for 18.
+    expect(strokeWidths.filter(w => w === 2.5)).toHaveLength(1);
+    expect(arcs).toHaveLength(3);
+    expect(fillCalls).toHaveBeenCalledTimes(3);
+  });
 });

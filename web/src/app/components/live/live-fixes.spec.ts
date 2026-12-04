@@ -50,6 +50,7 @@ describe('LiveComponent fixes', () => {
           provide: AnnotationService,
           useValue: {
             currentAnnotations: signal([]),
+            canAnnotate: vi.fn(() => Boolean(state.currentSessionId()) && state.sessionActive()),
             loadAnnotations,
             saveAnnotation,
           },
@@ -106,6 +107,103 @@ describe('LiveComponent fixes', () => {
 
     expect(exposed.pqiHeartHist()).toEqual([0.85, 0.9]);
     expect(exposed.baStats()?.meanDiff).toBe(4);
+  });
+
+  it('deduplicates identical snapshots normalized through TelemetryService.applyLivePayload() despite advancing receipt timestamps', () => {
+    component.ngOnDestroy();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        TelemetryService,
+        StateService,
+        {
+          provide: ApiService,
+          useValue: {
+            currentApiBase: vi.fn().mockReturnValue(''),
+            detectControlMode: vi.fn().mockResolvedValue(undefined),
+            request: vi.fn().mockResolvedValue(undefined),
+            hasPairToken: vi.fn().mockReturnValue(false),
+            pairToken: vi.fn().mockReturnValue(''),
+          },
+        },
+        { provide: AudioService, useValue: { playAlertBeep: vi.fn(), speakAlert: vi.fn() } },
+        {
+          provide: ServerLifecycleService,
+          useValue: {
+            blocksLive: signal(false),
+            platform: signal('remote' as const),
+            lastError: signal(''),
+            startServer: vi.fn(),
+            retryConnection: vi.fn(),
+          },
+        },
+        {
+          provide: AnnotationService,
+          useValue: {
+            currentAnnotations: signal([]),
+            canAnnotate: vi.fn(() => false),
+            loadAnnotations: vi.fn().mockResolvedValue(undefined),
+            saveAnnotation: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        { provide: ChartRenderSchedulerService, useValue: { request: vi.fn(), cancel: vi.fn(), canvasVisible: vi.fn(() => true) } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: MatDialog, useValue: { open: dialogOpen } },
+        { provide: MatSnackBar, useValue: { open: snackOpen } },
+      ],
+    });
+
+    const telemetry = TestBed.inject(TelemetryService);
+    const live = TestBed.runInInjectionContext(() => new LiveComponent());
+    TestBed.tick();
+
+    const applyLivePayload = (telemetry as unknown as {
+      applyLivePayload(payload: Record<string, unknown>): boolean;
+    }).applyLivePayload.bind(telemetry);
+
+    const snapshot = {
+      meta: { status: 'running', elapsed_s: 12.5 },
+      radar: { rows: 250, reported_hr: 72, reported_rr: 14, pqi_heart: 0.85, pqi_breath: 0.8, candidate_conf: 0.9 },
+      ble: { hr: 70, rr: 15 },
+      series: { ts: [12.0, 12.5] },
+    };
+
+    const nowSpy = vi.spyOn(Date, 'now');
+    try {
+      nowSpy.mockReturnValue(1700000100000);
+      expect(applyLivePayload(structuredClone(snapshot))).toBe(true);
+      TestBed.tick();
+
+      nowSpy.mockReturnValue(1700000100500);
+      expect(applyLivePayload(structuredClone(snapshot))).toBe(true);
+      TestBed.tick();
+
+      const exposed = live as unknown as {
+        pqiHeartHist: () => number[];
+        pqiBreathHist: () => number[];
+        baStats: () => { meanDiff: number } | null;
+      };
+      expect(exposed.pqiHeartHist()).toEqual([0.85]);
+      expect(exposed.pqiBreathHist()).toEqual([0.8]);
+      expect(exposed.baStats()).toBeNull();
+
+      nowSpy.mockReturnValue(1700000101000);
+      expect(applyLivePayload({
+        ...structuredClone(snapshot),
+        meta: { status: 'running', elapsed_s: 13.0 },
+        radar: { rows: 260, reported_hr: 76, reported_rr: 14, pqi_heart: 0.9, pqi_breath: 0.82, candidate_conf: 0.9 },
+        series: { ts: [12.5, 13.0] },
+      })).toBe(true);
+      TestBed.tick();
+
+      expect(exposed.pqiHeartHist()).toEqual([0.85, 0.9]);
+      expect(exposed.pqiBreathHist()).toEqual([0.8, 0.82]);
+      expect(exposed.baStats()?.meanDiff).toBe(4);
+    } finally {
+      live.ngOnDestroy();
+      telemetry.stop();
+      nowSpy.mockRestore();
+    }
   });
 
   it('generates distinct snapshot IDs even within the same millisecond', () => {

@@ -366,14 +366,15 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       const latestSeriesTs = tsSeries && tsSeries.length > 0 ? tsSeries[tsSeries.length - 1] : '';
       const payloadRecord = payload as unknown as Record<string, unknown>;
       const sampleSig = [
-        meta?.['received_at_ms'] ?? payloadRecord['ts'] ?? '',
+        payloadRecord['revision'] ?? '',
+        payloadRecord['ts'] ?? '',
         meta?.['seq'] ?? '',
         meta?.['elapsed_s'] ?? '',
         latestSeriesTs,
         radar.fw_uptime_s ?? '',
         radar.rows ?? ''
       ].join('|');
-      const hasSampleStamp = sampleSig !== '|||||';
+      const hasSampleStamp = sampleSig !== '||||||';
       if (hasSampleStamp && sampleSig === this.lastSampleSignature) return;
 
       this.lastIngestedPayloadRef = payload;
@@ -712,11 +713,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async handleChartClick(event: MouseEvent, chartKey: string): Promise<void> {
-    const sessionId = this.state.currentSessionId();
-    const recordingActive = Boolean(sessionId) && (
-      this.state.sessionActive() || this.state.lastPayload()?.meta?.status === 'running'
-    );
-    if (!recordingActive) {
+    if (!this.annotationService.canAnnotate()) {
       this.snackBar.open('Start an active recording session before adding chart annotations.', 'Dismiss', { duration: 3000 });
       return;
     }

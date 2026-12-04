@@ -632,7 +632,11 @@ describe('ApiService', () => {
       isNativePlatform: () => true,
       Plugins: { CapacitorHttp: { request: nativeRequest } }
     };
-    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:native-mock');
+    let capturedBlob: Blob | null = null;
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:native-mock';
+    });
     const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
@@ -647,6 +651,40 @@ describe('ApiService', () => {
       headers: expect.objectContaining({ 'x-rvt-auth': 'native-download-token' })
     }));
     expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(capturedBlob).toBeTruthy();
+    expect(await capturedBlob!.text()).toBe('a,b\n1,2\n');
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+  });
+
+  it('decodes base64 binary payloads from Capacitor native HTTP into raw bytes', async () => {
+    for (const request of httpMock.match('/api/status')) {
+      request.flush({ ok: true, mode: 'live' });
+    }
+    await service.whenInitialized();
+    service.setApiBase('https://192.168.1.50:8765');
+    sessionStorage.setItem(OPERATOR_TOKEN_KEY, 'native-download-token');
+    const nativeRequest = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: { 'content-type': 'application/zip' },
+      data: 'UEsDBBQ='
+    });
+    (window as Window & { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { CapacitorHttp: { request: nativeRequest } }
+    };
+    let capturedBlob: Blob | null = null;
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:native-zip';
+    });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    await service.download('/api/sessions/s01/bundle.zip', 'bundle.zip');
+
+    expect(capturedBlob).toBeTruthy();
+    expect(capturedBlob!.type).toBe('application/zip');
+    expect(Array.from(new Uint8Array(await capturedBlob!.arrayBuffer()))).toEqual([0x50, 0x4b, 0x03, 0x04, 0x14]);
     createObjectURL.mockRestore();
     revokeObjectURL.mockRestore();
   });

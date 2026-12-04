@@ -37,7 +37,6 @@
     "@angular/router": "^21.2.26",
     "@angular/service-worker": "^21.2.26",
     "@material/material-color-utilities": "^0.4.0",
-    "radar-vital-mobile": "file:..",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

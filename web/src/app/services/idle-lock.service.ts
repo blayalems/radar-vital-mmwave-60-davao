@@ -96,7 +96,9 @@ export class IdleLockService {
   private readStoredTimeout(): IdleLockTimeoutMinutes {
     if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return DEFAULT_TIMEOUT;
     try {
-      const value = Number(window.localStorage.getItem(IDLE_LOCK_TIMEOUT_KEY));
+      const raw = window.localStorage.getItem(IDLE_LOCK_TIMEOUT_KEY);
+      if (raw === null || raw.trim() === '') return DEFAULT_TIMEOUT;
+      const value = Number(raw);
       return [0, 5, 15, 30, 60, 120].includes(value) ? value as IdleLockTimeoutMinutes : DEFAULT_TIMEOUT;
     } catch (_) {
       return DEFAULT_TIMEOUT;

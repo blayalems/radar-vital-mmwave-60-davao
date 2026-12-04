@@ -1,4 +1,4 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import {
   AlertEvent,
   AlertSeverity,
@@ -84,6 +84,7 @@ export class StateService {
   private activeStorageScope: StorageScope | '' = '';
   private scopedHydrated = false;
   private hydrationGeneration = 0;
+  readonly scopedHydrationError = signal<string | null>(null);
 
   // Global View & Navigation State
   currentView = this.uiStore.currentView;
@@ -412,6 +413,10 @@ export class StateService {
     return this.sourceMode.setAutomaticDemoActive(enabled);
   }
 
+  retryScopedHydration(): Promise<void> {
+    return this.hydrateScopedRecords(this.activeStorageScope || this.storageScope(), '');
+  }
+
   private async hydrateScopedRecords(scope: StorageScope, previousScope: StorageScope | '' = ''): Promise<void> {
     const generation = ++this.hydrationGeneration;
     this.scopedHydrated = false;
@@ -441,19 +446,20 @@ export class StateService {
       this.sessionNotes.set(sessionNotes || {});
       this.sessionSignoffs.set(signoffs || {});
       if (scope === 'demo' && Array.isArray(sessions)) this.sessionItems.set(sessions);
+      this.scopedHydrationError.set(null);
+      this.scopedHydrated = true;
     } catch (error) {
       console.warn(`Failed to hydrate ${scope} records from IndexedDB`, error);
-      if (generation === this.hydrationGeneration && previousScope !== '') {
-        this.snaps.set([]);
-        this.snapNotes.set({});
-        this.alertPins.set([]);
-        this.alertHistory.set([]);
-        this.sessionNotes.set({});
-        this.sessionSignoffs.set({});
-      }
-    } finally {
       if (generation === this.hydrationGeneration) {
-        this.scopedHydrated = true;
+        this.scopedHydrationError.set(error instanceof Error ? error.message : 'Failed to load local records.');
+        if (previousScope !== '') {
+          this.snaps.set([]);
+          this.snapNotes.set({});
+          this.alertPins.set([]);
+          this.alertHistory.set([]);
+          this.sessionNotes.set({});
+          this.sessionSignoffs.set({});
+        }
       }
     }
   }

@@ -30,7 +30,9 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -43,6 +45,9 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Install Web dependencies
+        run: npm --prefix web ci
+
       - name: Install Python dev dependencies
         run: python -m pip install -r requirements-dev.txt
 
@@ -54,6 +59,9 @@ jobs:
 
       - name: Run TypeScript typecheck
         run: npm run typecheck
+
+      - name: Run Web TypeScript typecheck
+        run: npm run typecheck:web
 
       - name: Run ESLint
         run: npm run lint

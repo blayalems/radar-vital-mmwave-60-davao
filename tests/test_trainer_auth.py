@@ -130,5 +130,16 @@ def test_pin_ttl_constants_sane():
     assert _PIN_MAX == 8
 
 
+def test_pair_exchange_failures_ledger_is_bounded():
+    from rvt_trainer.api.auth import _PAIR_FAILURE_MAX
+
+    server = _StubServer()
+    for i in range(_PAIR_FAILURE_MAX + 200):
+        status, _ = exchange_pair_pin(server, "999999", f"flood-client-{i}")
+        assert status == 410
+    assert len(server.pair_exchange_failures) <= _PAIR_FAILURE_MAX
+    assert f"flood-client-{_PAIR_FAILURE_MAX + 199}" in server.pair_exchange_failures
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

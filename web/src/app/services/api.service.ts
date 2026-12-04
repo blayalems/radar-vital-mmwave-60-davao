@@ -353,6 +353,7 @@ export class ApiService {
       } catch (_) {}
     }
 
+    const DOWNLOAD_TIMEOUT_MS = 30000;
     const target = resolveTrainerRequestTarget(path, base);
     const trustedTarget = isTrustedTrainerApiTarget(path, base, { allowTauriLoopback: Boolean(tauri?.invoke) });
     const headers = new Headers();
@@ -372,7 +373,7 @@ export class ApiService {
             body: null
           }
         }),
-        10000,
+        DOWNLOAD_TIMEOUT_MS,
         'Download timeout'
       );
       if (response.status < 200 || response.status >= 300) throw new Error(`Download failed: HTTP ${response.status}`);
@@ -393,7 +394,7 @@ export class ApiService {
           headers: headerObj,
           responseType: 'blob'
         }),
-        10000,
+        DOWNLOAD_TIMEOUT_MS,
         'Download timeout'
       );
       const status = Number(resp.status || 0);
@@ -409,7 +410,7 @@ export class ApiService {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const response = await this.withTimeout(
       fetch(target, { headers, cache: 'no-store', signal: controller?.signal }),
-      10000,
+      DOWNLOAD_TIMEOUT_MS,
       'Download timeout',
       () => controller?.abort()
     );
@@ -426,13 +427,16 @@ export class ApiService {
       return new Blob([copy.buffer], { type: contentType });
     }
     if (typeof data === 'string') {
+      // CapacitorHttp (`responseType: 'blob'`) unconditionally calls readStreamAsBase64 on all
+      // MIME types including text/csv and application/json; unwrap line breaks before atob decoding.
+      const normalized = data.replace(/\s+/g, '');
       if (
-        data.length > 0 &&
-        data.length % 4 === 0 &&
-        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)
+        normalized.length > 0 &&
+        normalized.length % 4 === 0 &&
+        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)
       ) {
         try {
-          const binary = atob(data);
+          const binary = atob(normalized);
           const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
           return new Blob([bytes], { type: contentType });
         } catch (_) {}

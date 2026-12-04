@@ -41,7 +41,31 @@ _PIN_MAX = 8           # max concurrent outstanding PINs
 _PAIR_FAILURE_LIMIT = 5
 _PAIR_FAILURE_WINDOW_S = 60.0
 _PAIR_LOCKOUT_S = 60.0
+_PAIR_FAILURE_MAX = 1024
 _PIN_LOCK = threading.Lock()
+
+
+def _prune_pair_failures(failures: Dict[str, Any], now: float) -> None:
+    """Keep the per-client pairing failure ledger bounded under flood traffic."""
+    stale_cutoff = now - _PAIR_FAILURE_WINDOW_S
+    for cid, rec in list(failures.items()):
+        blocked_until = float(rec.get("blocked_until", 0.0))
+        attempts = [float(t) for t in rec.get("attempts", []) if float(t) >= stale_cutoff]
+        if blocked_until <= now and not attempts:
+            failures.pop(cid, None)
+    if len(failures) < _PAIR_FAILURE_MAX:
+        return
+    ordered = sorted(
+        failures.items(),
+        key=lambda item: max(
+            float(item[1].get("blocked_until", 0.0)),
+            max((float(t) for t in item[1].get("attempts", [])), default=0.0),
+        ),
+    )
+    for cid, _ in ordered:
+        if len(failures) < _PAIR_FAILURE_MAX:
+            break
+        failures.pop(cid, None)
 
 # Recovery code alphabet (no O/I/0/1 to avoid ambiguity) — Crockford-ish
 _RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
@@ -115,6 +139,8 @@ def exchange_pair_pin(server, pin: str, client_id: str = "") -> Tuple[int, Dict[
 
         def failure_response(code: str, message: str) -> Tuple[int, Dict[str, object]]:
             if key:
+                if key not in failures and len(failures) >= _PAIR_FAILURE_MAX:
+                    _prune_pair_failures(failures, now)
                 active_record = cast(Dict[str, Any], record)
                 recent = [
                     float(attempt)

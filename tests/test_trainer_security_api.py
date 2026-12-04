@@ -424,7 +424,7 @@ def test_update_manifest_proxy_failure(tmp_path: Path):
     def side_effect(req, *args, **kwargs):
         url = req.full_url if hasattr(req, "full_url") else str(req)
         if "rvt-latest.json" in url:
-            raise urllib.error.URLError("Network error")
+            raise urllib.error.URLError("internal-proxy-secret.local:3128 connection refused")
         return original_urlopen(req, *args, **kwargs)
 
     try:
@@ -433,6 +433,8 @@ def test_update_manifest_proxy_failure(tmp_path: Path):
             assert status == 502
             assert data["ok"] is False
             assert "PROXY_ERROR" in data["error"]["code"]
+            assert "internal-proxy-secret" not in data["error"]["message"]
+            assert data["error"]["message"] == "Failed to fetch update manifest."
     finally:
         server.stop()
 
@@ -557,3 +559,66 @@ def test_native_pairing_qr_is_lan_gated(tmp_path: Path):
         assert payload["qr_target_url"].startswith("http")
     finally:
         lan_server.stop()
+
+
+def test_qr_cache_clears_when_pin_exchanged(tmp_path: Path):
+    from rvt_trainer.api import server as api_server
+
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    api_server._qr_png_bytes.cache_clear()
+    lan_server = _ControlServer("127.0.0.1", 0, str(sessions), bind_mode="lan", mock=True)
+    lan_server.start()
+    base = f"http://127.0.0.1:{lan_server.httpd.server_port}"
+    try:
+        status, info = _request(base, "/api/native-pairing-info?format=qr")
+        assert status == 200
+        assert info.get("qr_png_base64")
+        assert api_server._qr_png_bytes.cache_info().currsize > 0
+
+        pin = info["active_pin"]
+        ex_status, ex_body = _request(base, "/api/auth/exchange", method="POST", payload={"pin": pin})
+        assert ex_status == 200
+        assert ex_body["ok"] is True
+        assert api_server._qr_png_bytes.cache_info().currsize == 0
+    finally:
+        lan_server.stop()
+
+
+def test_self_signed_tls_key_permissions(tmp_path: Path, monkeypatch):
+    import os
+    import stat
+    import pytest
+    from rvt_trainer.api import server as api_server
+
+    pytest.importorskip("cryptography")
+    cert = tmp_path / "tls" / "cert.pem"
+    key = tmp_path / "tls" / "key.pem"
+    chmod_calls = []
+    real_chmod = os.chmod
+
+    def spy_chmod(path, mode, *args, **kwargs):
+        chmod_calls.append((Path(path), mode))
+        return real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", spy_chmod)
+    api_server._ensure_self_signed_cert(str(cert), str(key), "localhost")
+
+    assert cert.is_file()
+    assert key.is_file()
+    assert any(path == key and mode == 0o600 for path, mode in chmod_calls)
+    assert any(path == cert and mode == 0o644 for path, mode in chmod_calls)
+    if os.name != "nt":
+        assert stat.S_IMODE(key.stat().st_mode) == 0o600
+
+
+def test_http_log_message_strips_query_tokens():
+    from rvt_trainer.api import server as api_server
+
+    handler = object.__new__(_ControlHandler)
+    handler.log_message('"%s" %s %s', "GET /api/events/subscribe?token=secret-sse-123 HTTP/1.1", "200", "-")
+    assert len(api_server._TRAINER_LOG) > 0
+    last_line = api_server._TRAINER_LOG[-1]
+    assert last_line.endswith('[HTTP] "GET /api/events/subscribe HTTP/1.1" 200 -')
+    assert "secret-sse-123" not in last_line
+    assert "?token=" not in last_line

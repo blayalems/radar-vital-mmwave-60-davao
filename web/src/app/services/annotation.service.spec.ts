@@ -70,7 +70,7 @@ describe('AnnotationService', () => {
     expect(service.lastError()).toBe('Annotations require an active recording session.');
   });
 
-  it('surfaces NO_ACTIVE_SESSION cleanly if the backend returns 404 during saveAnnotation()', async () => {
+  it('surfaces NO_ACTIVE_SESSION cleanly when backend returns NO_ACTIVE_SESSION during saveAnnotation()', async () => {
     state.ctlStatus.set({ ok: true, mode: 'live' });
     state.currentSessionId.set('live_session_1');
     state.sessionActive.set(true);
@@ -82,6 +82,20 @@ describe('AnnotationService', () => {
 
     expect(state.sessionActive()).toBe(false);
     expect(service.lastError()).toBe('Annotations require an active recording session.');
+  });
+
+  it('preserves sessionActive when saveAnnotation() fails with a generic 404', async () => {
+    state.ctlStatus.set({ ok: true, mode: 'live' });
+    state.currentSessionId.set('live_session_1');
+    state.sessionActive.set(true);
+    mockApi.request.mockRejectedValueOnce(new ApiRequestError('route not found', 404, 'NOT_FOUND'));
+
+    await expect(
+      service.saveAnnotation('hr', { id: 'ann-3b', label: 'Cough', xPct: 0.5 }, 'upsert')
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+
+    expect(state.sessionActive()).toBe(true);
+    expect(service.lastError()).toBe('route not found');
   });
 
   it('saves live annotations and reloads session annotations when recording', async () => {
@@ -106,5 +120,22 @@ describe('AnnotationService', () => {
     expect(service.currentAnnotations()).toEqual([
       { id: 'ann-4', chart_key: 'rr', label: 'Hold', xPct: 0.6 }
     ]);
+  });
+
+  it('recognizes sandbox sessions and active payload statuses in canAnnotate()', () => {
+    expect(service.canAnnotate()).toBe(false);
+
+    state.currentSessionId.set('sandbox_session_2');
+    expect(service.canAnnotate()).toBe(true);
+
+    state.currentSessionId.set('live_session_3');
+    state.sessionActive.set(false);
+    state.lastPayload.set({ meta: { status: 'idle' }, radar: {}, ble: {} } as never);
+    expect(service.canAnnotate()).toBe(false);
+
+    for (const status of ['running', 'active', 'recording', 'starting', 'collecting']) {
+      state.lastPayload.set({ meta: { status }, radar: {}, ble: {} } as never);
+      expect(service.canAnnotate()).toBe(true);
+    }
   });
 });

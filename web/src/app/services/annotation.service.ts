@@ -20,7 +20,9 @@ export class AnnotationService {
   canAnnotate(): boolean {
     const sessionId = this.state.currentSessionId();
     if (!sessionId) return false;
-    return this.isSandboxSession(sessionId) || this.state.sessionActive();
+    if (this.isSandboxSession(sessionId) || this.state.sessionActive()) return true;
+    const status = String(this.state.lastPayload()?.meta?.status || '').toLowerCase();
+    return ['running', 'active', 'recording', 'starting', 'collecting'].includes(status);
   }
 
   private isSandboxSession(sessionId: string): boolean {
@@ -107,7 +109,7 @@ export class AnnotationService {
       // Reload annotations to be fully in sync with backend logic
       await this.loadAnnotations(sessionId);
     } catch (e) {
-      if (e instanceof ApiRequestError && (e.code === 'NO_ACTIVE_SESSION' || e.status === 404)) {
+      if (e instanceof ApiRequestError && e.code === 'NO_ACTIVE_SESSION') {
         const message = 'Annotations require an active recording session.';
         this.state.sessionActive.set(false);
         this.lastError.set(message);

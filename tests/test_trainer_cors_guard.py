@@ -8,7 +8,8 @@ import urllib.request
 
 import pytest
 
-from rvt_trainer.monolith import _start_control_server
+from rvt_trainer.cli import build_parser
+from rvt_trainer.monolith import _start_control_server, cmd_serve
 
 
 def _request_raw(base: str, path: str, headers: dict = None):
@@ -53,3 +54,22 @@ def test_lan_wildcard_cors_override_still_emits_header(tmp_path: Path):
         assert json.loads(body.decode("utf-8"))["ok"] is True
     finally:
         server.stop()
+
+
+def test_cli_serve_parser_and_cmd_serve_refuse_lan_wildcard_without_override(tmp_path: Path, capsys):
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    parser = build_parser()
+    denied_args = parser.parse_args(
+        ["serve", "--bind", "lan", "--cors-origin", "*", "--sessions-root", str(sessions), "--port", "0", "--mock"]
+    )
+    assert denied_args.allow_wildcard_cors_lan is False
+    with pytest.raises(SystemExit) as exc_info:
+        cmd_serve(denied_args)
+    assert exc_info.value.code == 2
+    assert "Refusing --cors-origin '*' with --bind lan" in capsys.readouterr().err
+
+    allowed_args = parser.parse_args(
+        ["serve", "--bind", "lan", "--cors-origin", "*", "--allow-wildcard-cors-lan", "--sessions-root", str(sessions)]
+    )
+    assert allowed_args.allow_wildcard_cors_lan is True

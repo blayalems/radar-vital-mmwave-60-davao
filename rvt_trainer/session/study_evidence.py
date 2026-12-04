@@ -268,6 +268,24 @@ def load_references(session_dir: str) -> Dict[str, Any]:
     return value
 
 
+def _session_barrier_type(session_dir: Path) -> Optional[str]:
+    """Return the normalized session barrier type from manifest/summary metadata."""
+
+    for filename in ("session_manifest.json", "session_summary.json"):
+        meta = read_json_if_exists(str(session_dir / filename))
+        if not isinstance(meta, dict):
+            continue
+        raw_barrier = _text(meta.get("barrier_type") or meta.get("barrier"), limit=40).lower()
+        if raw_barrier:
+            return raw_barrier
+        condition_id = _text(meta.get("condition_id"), limit=64).lower()
+        if condition_id.endswith("_cardboard") or condition_id == "cardboard":
+            return "cardboard"
+        if condition_id.endswith("_none") or condition_id == "none":
+            return "none"
+    return None
+
+
 def append_reference(session_dir: str, payload: Mapping[str, Any], *, actor: object = None) -> Dict[str, Any]:
     with _EVIDENCE_LOCK:
         root = Path(session_dir).resolve()
@@ -276,7 +294,9 @@ def append_reference(session_dir: str, payload: Mapping[str, Any], *, actor: obj
         kind = _text(payload.get("kind"), limit=40).lower()
         if kind not in {"rr_observer", "temperature", "hr"}:
             raise ValueError("reference kind must be rr_observer, temperature, or hr")
-        if kind == "temperature" and str(payload.get("barrier_type") or "none").lower() == "cardboard":
+        session_barrier = _session_barrier_type(root)
+        payload_barrier = _text(payload.get("barrier_type"), limit=40).lower()
+        if kind == "temperature" and ("cardboard" in {session_barrier, payload_barrier}):
             raise ValueError("temperature reference capture is limited to unobstructed trials")
         observer_id = _text(payload.get("observer_id") or actor, limit=80) or None
         raw_references = result.get("references")

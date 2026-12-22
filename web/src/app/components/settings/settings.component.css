@@ -5,7 +5,7 @@
   margin: 0 auto;
   padding: clamp(14px, 2vw, 24px);
   box-sizing: border-box;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   color: var(--md-sys-color-on-surface, #e2e2e6);
 }
 
@@ -36,7 +36,7 @@
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r1, 12px) !important;
-  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: border-color 180ms ease-out, background-color 180ms ease-out;
   overflow: hidden;
 }
 
@@ -102,10 +102,17 @@ button,
 }
 
 .server-log-panel {
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 8px;
-  background: var(--md-sys-color-surface-container-lowest, #0f172a);
+  background: var(--md-sys-color-surface-container-low, #0f172a);
   overflow: hidden;
+}
+
+:host-context(html[data-theme='hc']) .server-log-panel,
+:host-context(html[data-theme='hc']) .audio-control-row,
+:host-context(html[data-theme='hc']) .color-picker-row,
+:host-context(html[data-theme='hc']) .sharing-qr-container,
+:host-context(html[data-theme='hc']) .data-meter-card {
+  border: 1px solid #fff;
 }
 
 .server-log-head {
@@ -126,8 +133,13 @@ button,
   max-height: 220px;
   overflow: auto;
   white-space: pre-wrap;
-  font: 0.78rem/1.45 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font: 0.78rem/1.45 var(--rvt-mono-font, 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace);
   color: var(--md-sys-color-on-surface);
+}
+
+mat-hint code {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  font-size: 0.92em;
 }
 
 .server-error {
@@ -177,6 +189,10 @@ mat-card-content {
   flex-wrap: wrap;
 }
 
+.lock-now-row {
+  margin-top: 0;
+}
+
 .block-row {
   flex-direction: column;
   align-items: flex-start;
@@ -202,29 +218,90 @@ mat-card-content {
   color: var(--md-sys-color-on-surface-variant, #a4a4ac);
 }
 
-/* Button Toggles */
-.theme-toggle-group, .density-toggle-group, .haptics-toggle-group {
+/* Button Toggles — responsive grids so labels never clip at desktop or mobile */
+.theme-toggle-group,
+.density-toggle-group,
+.haptics-toggle-group {
+  display: grid !important;
   width: 100%;
   background: var(--md-sys-color-surface-container-low) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
   border-radius: 8px !important;
   overflow: hidden;
+  box-sizing: border-box;
+}
+
+.theme-toggle-group {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.density-toggle-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.haptics-toggle-group {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.idle-lock-toggle-group {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .theme-toggle-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .theme-toggle-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .idle-lock-toggle-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 mat-button-toggle {
-  flex: 1;
+  min-width: 0;
   text-align: center;
   border: none !important;
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant, #a4a4ac) !important;
   background: transparent;
-  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+
+:host ::ng-deep .theme-toggle-group .mat-button-toggle-label-content,
+:host ::ng-deep .density-toggle-group .mat-button-toggle-label-content,
+:host ::ng-deep .haptics-toggle-group .mat-button-toggle-label-content {
+  padding: 6px 8px !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+  overflow-wrap: break-word;
+}
+
+:host ::ng-deep .theme-toggle-group .mat-button-toggle-button,
+:host ::ng-deep .density-toggle-group .mat-button-toggle-button,
+:host ::ng-deep .haptics-toggle-group .mat-button-toggle-button {
+  min-height: 44px;
+  height: 100%;
 }
 
 .mat-button-toggle-checked {
   background: var(--md-sys-color-secondary-container) !important;
   color: var(--md-sys-color-on-secondary-container) !important;
+}
+
+:host-context(html[data-theme='hc']) .mat-button-toggle-checked {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+:host-context(html[data-theme='hc']) mat-button-toggle:not(.mat-button-toggle-checked) {
+  color: #fff !important;
 }
 
 @media (max-width: 959.98px) {
@@ -293,6 +370,7 @@ mat-button-toggle {
 }
 
 .threshold-value {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -323,7 +401,7 @@ mat-button-toggle {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   outline: none;
-  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: border-color 180ms ease-out, background-color 180ms ease-out;
 }
 
 .num-input:focus {
@@ -339,6 +417,7 @@ mat-button-toggle {
   font-size: 0.775rem;
   color: var(--md-sys-color-on-surface-variant, #a4a4ac);
   margin: 0.5rem 0 0 0;
+  max-width: 65ch;
 }
 
 .threshold-actions, .audio-actions {
@@ -355,7 +434,6 @@ mat-button-toggle {
   background: var(--md-sys-color-surface-container-low);
   padding: 8px 16px;
   border-radius: 12px;
-  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .audio-slider {
@@ -433,7 +511,6 @@ mat-button-toggle {
   padding: 10px 16px;
   border-radius: 12px;
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .color-picker-label {
@@ -452,7 +529,7 @@ mat-button-toggle {
   height: 28px;
   border-radius: 50%;
   border: 2px solid var(--md-sys-color-outline-variant);
-  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: border-color 180ms ease-out;
 }
 
 .color-preview-swatch:hover {
@@ -500,8 +577,7 @@ mat-button-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1),
-              box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: border-color 180ms ease-out;
   outline: none;
 }
 
@@ -516,13 +592,13 @@ mat-button-toggle {
 
 .swatch-btn.active {
   border-color: var(--md-sys-color-on-surface);
-  box-shadow: 0 0 0 2px var(--md-sys-color-surface), 0 0 0 4px var(--md-sys-color-on-surface);
+  outline: 2px solid var(--md-sys-color-on-surface);
+  outline-offset: 2px;
 }
 
 .swatch-check {
   color: #fff;
   font-size: 20px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 .ble-device-list {
@@ -550,7 +626,9 @@ mat-button-toggle {
   mat-button-toggle,
   .num-input,
   .color-preview-swatch,
-  .swatch-btn {
+  .swatch-btn,
+  .palette-option,
+  .palette-radio {
     transition: none !important;
   }
 
@@ -616,8 +694,8 @@ mat-button-toggle {
   margin-top: 16px;
   padding: 12px;
   border-radius: 8px;
-  background-color: var(--md-sys-color-secondary-container, #e8def8);
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .update-header-row {
@@ -639,7 +717,7 @@ mat-button-toggle {
 .update-release-date {
   font-size: 0.85rem;
   margin-bottom: 12px;
-  opacity: 0.85;
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .download-links {
@@ -657,12 +735,12 @@ mat-button-toggle {
 }
 
 .artifact-row.border-bottom {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .artifact-meta {
   font-size: 0.75rem;
-  opacity: 0.7;
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .update-install-panel {
@@ -684,8 +762,7 @@ mat-button-toggle {
 
 .update-install-help {
   margin-top: 0;
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
-  opacity: 0.82;
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .update-status-row {
@@ -695,7 +772,7 @@ mat-button-toggle {
 }
 
 .update-status-row.success-state {
-  color: var(--md-sys-color-tertiary, #00a496);
+  color: var(--md-sys-color-success, #256d3b);
 }
 
 .update-status-row.error-state {
@@ -716,8 +793,7 @@ mat-button-toggle {
   gap: 1rem;
   padding: 1.25rem;
   border-radius: 12px;
-  background: var(--md-sys-color-surface-container-high);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
   margin-top: 1rem;
   margin-bottom: 1rem;
 }
@@ -753,8 +829,9 @@ mat-button-toggle {
   overflow-wrap: anywhere;
   padding: 0.75rem;
   border-radius: 8px;
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
   font-size: 0.8rem;
 }
 
@@ -781,6 +858,8 @@ mat-button-toggle {
 }
 
 .pairing-pin {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
   font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -875,7 +954,6 @@ mat-button-toggle {
 /* Data & diagnostics: local storage meter */
 .data-stat,
 .data-meter-card {
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 8px;
   background: var(--md-sys-color-surface-container-low);
   padding: 0.9rem 1rem;
@@ -965,6 +1043,15 @@ mat-button-toggle {
   padding: 0.5rem 0 0.25rem !important;
 }
 
+:host ::ng-deep app-about-card .card-avatar {
+  display: none;
+}
+
+:host ::ng-deep app-about-card mat-card-title {
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+}
+
 :host ::ng-deep app-report-issue-card .report-issue-card {
   background: transparent !important;
   border: none !important;
@@ -977,8 +1064,8 @@ mat-button-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--md-sys-color-error, #ba1a1a);
-  background: var(--md-sys-color-error-container, #ffdad6);
+  color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary-container);
   border-radius: 8px;
   padding: 8px;
 }
@@ -1032,14 +1119,14 @@ mat-button-toggle {
   gap: 14px;
   width: 100%;
   padding: 13px 16px;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   border-radius: 8px;
   background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out;
 }
 
 .palette-option:hover:not(.active) {
@@ -1071,7 +1158,7 @@ mat-button-toggle {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--md-sys-color-outline-variant);
   display: inline-block;
 }
 
@@ -1098,7 +1185,7 @@ mat-button-toggle {
 }
 
 .palette-option.active .palette-desc {
-  color: color-mix(in srgb, var(--md-sys-color-on-primary-container) 78%, transparent);
+  color: var(--md-sys-color-on-primary-container);
 }
 
 .palette-radio {
@@ -1108,7 +1195,7 @@ mat-button-toggle {
   border: 2px solid var(--md-sys-color-outline);
   background: var(--md-sys-color-surface-container-lowest);
   flex: 0 0 20px;
-  transition: border-width 0.2s var(--ease, ease), border-color 0.2s var(--ease, ease);
+  transition: border-width 180ms ease-out, border-color 180ms ease-out;
 }
 
 .palette-option.active .palette-radio {
@@ -1123,7 +1210,8 @@ mat-button-toggle {
 }
 
 :host-context(html[data-theme='hc']) .palette-option.active {
-  box-shadow: inset 0 0 0 2px #fff !important;
+  outline: 2px solid #fff !important;
+  outline-offset: -4px;
 }
 
 :host-context(html[data-theme='hc']) .palette-name,

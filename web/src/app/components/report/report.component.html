@@ -2,6 +2,7 @@
 <div class="report-container">
 
   <!-- SESSION SELECTOR -->
+  @if (recentSessionChips().length > 0 || sessionsLoadingSignal()) {
   <div class="session-selector-bar">
     <span class="session-selector-label">Session</span>
     @if (recentSessionChips().length > 0) {
@@ -23,6 +24,7 @@
       <mat-progress-bar mode="indeterminate" aria-label="Loading report sessions"></mat-progress-bar>
     }
   </div>
+  }
 
   <!-- REPORT BODY CONTENT -->
   @if (selectedSessionSignal(); as activeSession) {
@@ -155,7 +157,7 @@
           <mat-card-title>Operator review summary</mat-card-title>
         </mat-card-header>
         <mat-card-content class="notes-content-wrap">
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="form-field-full">
             <mat-label>Operator report notes</mat-label>
             <textarea matInput class="report-textarea"
                       [ngModel]="sessionNotesInputSignal()"
@@ -166,7 +168,7 @@
           <div class="notes-action-row">
             <button mat-flat-button color="primary" (click)="downloadSummaryJson()" [disabled]="!selectedSummarySignal()" class="mat-tonal-button">
               <mat-icon>download</mat-icon>
-              Download Summary JSON
+              Download summary JSON
             </button>
             <button mat-flat-button color="primary" (click)="downloadThesisReport()" [disabled]="!selectedSummarySignal()" class="mat-tonal-button">
               <mat-icon>description</mat-icon>
@@ -174,7 +176,7 @@
             </button>
             <button mat-flat-button color="primary" (click)="downloadSessionCsv()" [disabled]="!selectedSessionIdSignal() || (selectedSummarySignal()?.sandbox && sessionDataRowsSignal().length === 0)" class="mat-tonal-button">
               <mat-icon>table_view</mat-icon>
-              Export Recorded CSV
+              Export recorded CSV
             </button>
             <button mat-flat-button color="primary" (click)="saveReportNotes()">
               <mat-icon>save</mat-icon>
@@ -606,11 +608,11 @@
     </mat-card>
 
     <mat-card class="report-trends-card">
-      <mat-card-header>
+      <mat-card-header class="compare-card-header">
         <mat-icon mat-card-avatar class="header-avatar-ic">compare_arrows</mat-icon>
         <mat-card-title>Session Comparison</mat-card-title>
         <mat-card-subtitle>Trainer-produced comparison against the preceding and strongest available session.</mat-card-subtitle>
-        <button mat-flat-button type="button" (click)="downloadComparisonJson()" [disabled]="!comparisonSignal()" class="mat-tonal-button">
+        <button mat-flat-button type="button" (click)="downloadComparisonJson()" [disabled]="!comparisonSignal()" class="mat-tonal-button compare-export-btn">
           <mat-icon>download</mat-icon>Export comparison
         </button>
       </mat-card-header>
@@ -627,7 +629,7 @@
       </mat-card-content>
 
       <mat-card-content class="compare-picker-wrap">
-        <mat-form-field appearance="outline" class="compare-picker-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compare-picker-field">
           <mat-label>Compare against another session</mat-label>
           <mat-select [value]="compareSessionIdSignal()" (selectionChange)="loadCompareSession($event.value)" [disabled]="compareLoadingSignal() || !compareCandidatesSignal().length">
             <mat-option value="">None</mat-option>

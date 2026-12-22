@@ -64,9 +64,9 @@
         <table class="diagnostics-table"><tbody>
           <tr><td>HR gate reasons</td><td>{{ ctx.histogramSummary('hr_gate_reason_histogram') }}</td></tr>
           <tr><td>RR gate reasons</td><td>{{ ctx.histogramSummary('rr_gate_reason_histogram') }}</td></tr>
-          <tr><td>Gain floor</td><td>{{ ctx.analysisNested('agc_anomaly_flags', 'gain_floor_pct', 1) }}%</td></tr>
-          <tr><td>Near field</td><td>{{ ctx.analysisNested('agc_anomaly_flags', 'near_field_pct', 1) }}%</td></tr>
-          <tr><td>Skip DSP</td><td>{{ ctx.analysisNested('agc_anomaly_flags', 'skipdsp_pct', 1) }}%</td></tr>
+          <tr><td>Gain floor</td><td>{{ formatPct(ctx.analysisNested('agc_anomaly_flags', 'gain_floor_pct', 1)) }}</td></tr>
+          <tr><td>Near field</td><td>{{ formatPct(ctx.analysisNested('agc_anomaly_flags', 'near_field_pct', 1)) }}</td></tr>
+          <tr><td>Skip DSP</td><td>{{ formatPct(ctx.analysisNested('agc_anomaly_flags', 'skipdsp_pct', 1)) }}</td></tr>
         </tbody></table>
       </mat-card-content>
     </mat-card>
@@ -81,8 +81,8 @@
           <tr><td>Status</td><td>{{ ctx.analysisNested('ble_ref_quality', 'status') }}</td></tr>
           <tr><td>Raw packets</td><td>{{ ctx.analysisNested('ble_ref_quality', 'raw_packets') }}</td></tr>
           <tr><td>Parsed rows</td><td>{{ ctx.analysisNested('ble_ref_quality', 'parsed_rows') }}</td></tr>
-          <tr><td>Packet loss</td><td>{{ ctx.analysisNested('ble_ref_quality', 'packet_loss_pct', 1) }}%</td></tr>
-          <tr><td>Decode error</td><td>{{ ctx.analysisNested('ble_ref_quality', 'decode_error_pct', 1) }}%</td></tr>
+          <tr><td>Packet loss</td><td>{{ formatPct(ctx.analysisNested('ble_ref_quality', 'packet_loss_pct', 1)) }}</td></tr>
+          <tr><td>Decode error</td><td>{{ formatPct(ctx.analysisNested('ble_ref_quality', 'decode_error_pct', 1)) }}</td></tr>
         </tbody></table>
       </mat-card-content>
     </mat-card>

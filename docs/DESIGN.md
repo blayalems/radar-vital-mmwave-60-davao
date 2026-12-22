@@ -1,4 +1,4 @@
-# Radar Vital Design Specification (`v16.10.0`)
+# Radar Vital Design Specification (`v16.10.1`)
 
 This document is the canonical positive and negative UI/UX design specification for the Radar Vital 60 GHz mmWave clinical monitoring dashboard (`web/src/`). All tokens, palettes, radii, typography rules, motion budgets, and anti-slop constraints defined here are backed by [`web/src/styles/rvt-redesign-tokens.css`](../web/src/styles/rvt-redesign-tokens.css), [`web/src/styles.scss`](../web/src/styles.scss), and [`scripts/check-contrast-tokens.mjs`](../scripts/check-contrast-tokens.mjs).
 
@@ -122,7 +122,7 @@ All hex values below are verified against [`web/src/styles/rvt-redesign-tokens.c
 |---|---|---|
 | `--md-sys-color-background` / `--rv-bg` | `#0f0808` (base surface) | `#000000` |
 | `--md-sys-color-surface` | `#0f0808` | `#000000` |
-| Containers (`lowest` / `low` / `default` / `high`) | `—` / `#1c0d0d` / `#251212` / `#331a1a` | `#000000` / `#000000` / `#000000` / `#000000` |
+| Containers (`lowest` / `low` / `default` / `high` / `highest`) | `#140a0a` / `#1c0d0d` / `#251212` / `#331a1a` / `#3e2121` | `#000000` / `#000000` / `#000000` / `#000000` / `#000000` |
 | `--md-sys-color-on-surface` | `#ffdad6` | `#ffffff` |
 | `--md-sys-color-on-surface-variant` | `#f5c2bc` | `#ffffff` |
 | `--rv-muted` / `--rv-dim` | `var(--md-sys-color-on-surface-variant, #c3cad6)` (`5.94:1` worst AA) | `var(--md-sys-color-on-surface, #ffffff)` (`21.00:1`) |
@@ -134,7 +134,7 @@ All hex values below are verified against [`web/src/styles/rvt-redesign-tokens.c
 | `--md-sys-color-warning` / `on` / `container` / `on` | `#c79a5a` / `#241500` / `#3a2a12` / `#e8c79a` | `#ffd54f` / `#000000` / `#3a2a00` / `#ffe9b3` |
 | `--md-sys-color-error` / `container` / `on` | `#ffb4ab` / `#93000a` / `#ffdad6` | `#ffffff` / `#000000` / `#ffffff` |
 | `--rv-hr` / `--rv-hrc` | `#ff9fc0` / `#4a1029` | `#ffffff` / `#000000` |
-| `--rv-rr` / `--rv-rrc` | `#5cd6c8` / `#0a3e38` | `#ffffff` / `#000000` |
+| `--rv-rr` / `--rv-rrc` | `#e0a96d` / `#3a2310` | `#ffffff` / `#000000` |
 
 When Material You Dynamic Color is active (`data-dynamic-color="1"` on `light`, `dark`, or `night`), `assets/fonts/rvt-runtime-accessibility.css` pins `--rv-muted` and `--rv-dim` to `var(--md-sys-color-on-surface-variant, #c3c7d0)` so generated palettes retain >= 4.5:1 AA contrast.
 
@@ -159,7 +159,7 @@ Radar Vital uses crisp, dense clinical radii instead of uniform `16px–28px` ro
 | `azure` (default) | `12px` | `8px` | `999px` |
 | `bloom` | `14px` | `10px` | `999px` |
 | `mint` | `8px` | `6px` | `999px` |
-| `hc` (High Contrast) | `0px`–`4px` (per HC frame rules) | `0px`–`4px` | `999px` / `0px` |
+| `hc` (High Contrast) | `4px` (`--rv-r1`) | `4px` (`--rv-r2`) | `999px` / `0px` |
 
 - `.m3-dialog-panel .mat-mdc-dialog-surface` defaults to `border-radius: 12px` (or `var(--rv-r1, 12px)`).
 - Compact density (`html[data-density='compact']`) reduces container gaps to `8px`, card padding to `8px`–`12px`, and chart container heights to `140px`–`200px` for dense multi-pane monitoring.

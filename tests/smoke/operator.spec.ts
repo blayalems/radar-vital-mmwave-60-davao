@@ -134,8 +134,8 @@ test.describe('Operator profile and lock system', () => {
     await expect(page.locator('.onboarding-flow')).toBeVisible();
 
     // Fill onboarding form
-    await page.getByPlaceholder('e.g. Dr. Sarah Connor').fill('Dr. Sarah Connor');
-    await page.getByPlaceholder('e.g. SC').fill('SC');
+    await page.getByPlaceholder('e.g. Operator A').fill('Dr. Sarah Connor');
+    await page.getByPlaceholder('e.g. OA').fill('SC');
 
     // Click PIN: 1, 2, 3, 4, 5, 6
     await page.locator('.onboarding-flow .keyboard-grid button', { hasText: /^1$/ }).dispatchEvent('click');

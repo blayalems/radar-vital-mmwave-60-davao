@@ -30,7 +30,7 @@ const CONNECT_BODY: Record<TutorialPlatform, string> = {
     'Pair your mobile device to a running trainer using the QR code or 6-digit PIN displayed ' +
     "in Settings. Tap <strong>Pair with PIN</strong>, enter the code, and you're connected.",
   pwa:
-    'Enter your trainer\'s network address in <strong>Settings → Trainer address</strong>. ' +
+    'Enter your trainer\'s network address in <strong>Settings → Trainer server origin</strong>. ' +
     'If you don\'t have a trainer running, enable <strong>Demo mode</strong> (press D) to ' +
     'explore the interface with simulated data.'
 };
@@ -86,7 +86,7 @@ function buildSteps(platform: TutorialPlatform): TutorialStep[] {
         'Press <kbd>Ctrl+K</kbd> (or <kbd>/</kbd>) to open the Command Palette and search ' +
         'any feature. The <strong>Help</strong> page contains the full Operator Playbook, ' +
         'field dictionary, and a recovery checklist. You can replay this tutorial any time ' +
-        'from Help → <em>Replay onboarding tutorial</em>.'
+        'from Help → <em>Replay tutorial</em>.'
     }
   ];
 }

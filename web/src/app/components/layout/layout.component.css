@@ -318,9 +318,8 @@
     text-decoration: none !important;
     font-weight: 600;
     transition:
-      background 150ms ease-out,
-      color 150ms ease-out,
-      transform 150ms ease-out;
+      background-color 150ms ease-out,
+      color 150ms ease-out;
   }
 
   .rail .r-item,
@@ -345,7 +344,7 @@
   }
 
   .rail .r-item:active {
-    transform: scale(0.97);
+    transform: none;
   }
 
   .rail .r-item.active,
@@ -699,7 +698,7 @@
 @media (max-width: 1023px) {
   .bottom-nav a[mat-navigation-tab] {
     color: var(--md-sys-color-on-surface-variant);
-    transition: color var(--dur-s, 0.2s) var(--ease, ease);
+    transition: color 120ms ease-out;
   }
 
   .bottom-nav a[mat-navigation-tab] .mat-navigation-tab-icon-container,
@@ -735,11 +734,18 @@
 :host-context(html[data-theme='hc']) .bottom-nav {
   background: #000 !important;
   border-top: 2px solid #fff !important;
+  box-shadow: none !important;
+}
+
+:host-context(html[data-theme='hc']) .rail .op-avatar {
+  background: #000 !important;
+  color: #fff !important;
+  border: 1px solid #fff !important;
 }
 
 :host-context(html[data-theme='hc']) a[mat-navigation-tab] {
   color: #fff !important;
-  opacity: 0.7;
+  opacity: 1 !important;
 }
 
 :host-context(html[data-theme='hc']) a[mat-navigation-tab].active {
@@ -783,7 +789,8 @@
   z-index: 1000;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: none;
   transition: background-color 150ms ease-out;
 }
 .scroll-to-top-fab:hover {
@@ -792,13 +799,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scroll-to-top-fab,
-  .pinned-cmd-chip {
-    transition: none;
+  .pinned-cmd-chip,
+  .rail .r-item {
+    transition-duration: 0.001ms !important;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 599.98px) {
   .scroll-to-top-fab {
-    bottom: 92px; /* above mobile bottom nav */
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px)); /* above mobile bottom nav */
     right: 16px;
   }
 
@@ -806,9 +814,9 @@
     display: none;
   }
 }
-@media (min-width: 761px) and (max-width: 1023px) {
+@media (min-width: 600px) and (max-width: 1023.98px) {
   .scroll-to-top-fab {
-    bottom: 92px; /* above bottom nav */
+    bottom: 24px;
     right: 24px;
   }
 
@@ -836,7 +844,7 @@
   padding: 10px 16px;
 }
 .initial-loading-overlay p {
-  font-family: 'Inter', 'Roboto', sans-serif;
+  font-family: var(--rvt-ui-font);
   font-size: 14px;
   font-weight: 500;
   margin: 0;
@@ -898,7 +906,7 @@
   font-weight: 500;
   font-size: 0.9rem;
   border-bottom: 1px solid var(--md-sys-color-error, #ba1a1a);
-  animation: slideDown 0.25s cubic-bezier(0.2, 0, 0, 1);
+  animation: slideDown 180ms ease-out;
   flex-shrink: 0;
 }
 
@@ -993,7 +1001,36 @@
   border: 1px solid var(--md-sys-color-outline-variant) !important;
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   color: var(--md-sys-color-on-surface-variant) !important;
+  box-shadow: none !important;
   font-size: 11.5px !important;
   font-weight: 700 !important;
   padding: 0 !important;
+}
+:host-context(html[data-theme='hc']) .rail .brand .rail-collapse-btn {
+  background: #000 !important;
+  border-color: #fff !important;
+  color: #fff !important;
+}
+/* Keep the collapse pill hidden on the fixed tablet icon rail (600-1023.98px);
+   placed after the coexistence block so it is not overridden. */
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .rail .brand .rail-collapse-btn {
+    display: none !important;
+  }
+
+  .rail .operator {
+    justify-content: center !important;
+    padding: 0 !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    gap: 0 !important;
+    border-radius: 999px !important;
+    margin-inline: auto !important;
+  }
+
+  .rail .operator .op-meta,
+  .rail .operator .operator-actions {
+    display: none !important;
+  }
 }

@@ -36,9 +36,12 @@
   gap: 12px;
   min-height: 56px;
   padding: 10px 12px;
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r2, 8px);
   background: var(--md-sys-color-surface-container-low);
+}
+
+:host-context(html[data-theme='hc']) .alert-row {
+  border: 1px solid #fff;
 }
 
 .alert-body {
@@ -70,6 +73,10 @@
   color: var(--rv-warn, #8a5a00);
 }
 
+.alert-icon.info {
+  color: var(--md-sys-color-primary);
+}
+
 .alert-icon.critical {
   color: var(--md-sys-color-error, #ba1a1a);
 }
@@ -93,7 +100,6 @@
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r2, 8px);
   background: var(--md-sys-color-surface-container-high);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-sys-color-shadow, #000000) 16%, transparent);
 }
 
 .alerts-export-menu [role='menuitem'] {

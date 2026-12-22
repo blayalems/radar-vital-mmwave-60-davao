@@ -201,7 +201,7 @@
   font-size: 22px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 760px) {
   :host .topbar {
     gap: 8px !important;
     min-height: 64px;
@@ -313,6 +313,18 @@
   color: #fff !important;
 }
 
+:host-context(html[data-theme='hc']) .topbar .status-pill.mode-badge .status-dot {
+  background: var(--rv-warn, #ffd54f) !important;
+}
+
+:host-context(html[data-theme='hc']) .topbar .status-pill.mode-badge.live .status-dot {
+  background: var(--rv-ok, #00e676) !important;
+}
+
+:host-context(html[data-theme='hc']) .topbar .status-pill.mode-badge.failed .status-dot {
+  background: #fff !important;
+}
+
 /* =============================================================================
    PROTOTYPE-CSS COEXISTENCE FIXES
    The consolidated prototype stylesheet styles `.mode-badge` for the legacy
@@ -340,18 +352,18 @@
 .topbar .status-pill.mode-badge.demo,
 .topbar .status-pill.mode-badge.live,
 .topbar .status-pill.mode-badge.failed {
-  background: var(--surface-1, #fff);
-  color: var(--ink-900, #0b1220);
-  border: 1px solid var(--line, #dde3ee);
+  background: var(--md-sys-color-surface-container-lowest, #fff);
+  color: var(--md-sys-color-on-surface, #16212e);
+  border: 1px solid var(--md-sys-color-outline-variant, #d3dfec);
 }
 .topbar .status-pill.mode-badge .status-dot {
-  background: var(--warn-500, #d97706);
+  background: var(--rv-warn, #8a5a00);
 }
 .topbar .status-pill.mode-badge.live .status-dot {
-  background: var(--ok-500, #16a34a);
+  background: var(--rv-ok, #256d3b);
 }
 .topbar .status-pill.mode-badge.failed .status-dot {
-  background: var(--bad-500, #dc2626);
+  background: var(--rv-bad, #ba1a1a);
 }
 .topbar .status-pill.mode-badge .status-txt {
   font-weight: 700;
@@ -359,7 +371,7 @@
 .topbar .status-pill.mode-badge .status-sub {
   font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
   font-variant-numeric: tabular-nums;
-  color: var(--ink-500, #64748b);
+  color: var(--md-sys-color-on-surface-variant, #4d5e74);
 }
 .topbar .status-pill .status-separator {
   display: none;

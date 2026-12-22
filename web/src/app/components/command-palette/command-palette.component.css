@@ -1,8 +1,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  height: 85dvh;
-  max-height: 700px;
+  max-height: min(85dvh, 700px);
   max-width: calc(100vw - 32px);
   overflow: hidden;
   width: min(720px, calc(100vw - 48px));
@@ -14,33 +13,31 @@ mat-dialog-actions {
 }
 
 .palette-content {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   max-height: none !important;
   min-height: 0;
   width: 100%;
-  padding-top: 18px !important;
+  padding-top: 12px !important;
 }
 
 .palette-content mat-nav-list {
-  flex: 1;
+  flex: 1 1 auto;
   overflow-y: auto;
   min-height: 0;
+  margin-top: 8px;
 }
 
 .palette-search {
   width: 100%;
+  flex: 0 0 auto;
 }
 
 .palette-empty {
   color: var(--md-sys-color-on-surface-variant);
   margin: 16px;
-}
-
-.palette-hint {
-  margin-bottom: 8px;
 }
 
 .command-row {
@@ -96,7 +93,7 @@ mat-dialog-actions {
 
 @media (max-width: 600px) {
   :host {
-    height: min(85dvh, calc(100dvh - 32px));
+    max-height: min(85dvh, calc(100dvh - 32px));
     width: calc(100vw - 32px);
   }
 

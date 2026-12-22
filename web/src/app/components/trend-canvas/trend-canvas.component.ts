@@ -47,7 +47,7 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
   imports: [MatButtonModule, MatIconModule],
   template: `
     <div class="trend-canvas-container" [attr.data-sample-state]="sampleStatus().state">
-      <canvas #canvas class="large-trend-canvas" style="display: block; width: 100%; height: 100%;"
+      <canvas #canvas class="large-trend-canvas"
               role="img"
               [attr.aria-label]="accessibleLabel()"
               (wheel)="onWheel($event)"
@@ -56,11 +56,11 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
               (touchend)="onTouchEnd($event)">
       </canvas>
       @if (isZoomed()) {
-        <div class="zoom-indicator-overlay" style="position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.7); color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; pointer-events: none; z-index: 10; font-family: monospace; font-variant-numeric: tabular-nums;">
+        <div class="zoom-indicator-overlay">
           Zoomed (showing {{ visiblePointsCount() }} / {{ totalPointsCount() }} samples)
         </div>
-        <button mat-icon-button class="reset-zoom-btn" style="position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7); color: white; z-index: 10; width: 36px; height: 36px; line-height: 36px;" (click)="$event.stopPropagation(); resetZoom()" title="Reset zoom">
-          <mat-icon style="font-size: 20px; width: 20px; height: 20px;">zoom_out_map</mat-icon>
+        <button mat-icon-button type="button" class="reset-zoom-btn" (click)="$event.stopPropagation(); resetZoom()" aria-label="Reset zoom" title="Reset zoom">
+          <mat-icon class="reset-zoom-icon">zoom_out_map</mat-icon>
         </button>
       }
       @if (sampleStatus().state !== 'ready') {
@@ -85,6 +85,46 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
       height: 100%;
     }
 
+    .large-trend-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .zoom-indicator-overlay {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      z-index: 10;
+      padding: 4px 8px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: var(--rv-r2, 8px);
+      background: var(--md-sys-color-surface-container-highest, var(--md-sys-color-surface-container-high));
+      color: var(--md-sys-color-on-surface);
+      font-family: var(--rvt-mono-font, "JetBrains Mono", ui-monospace, monospace);
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    .reset-zoom-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 10;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface-container-highest, var(--md-sys-color-surface-container-high));
+      color: var(--md-sys-color-on-surface);
+    }
+
+    .reset-zoom-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+    }
+
     .trend-sample-state {
       position: absolute;
       inset: 16px;
@@ -93,10 +133,10 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
       justify-items: start;
       gap: 6px;
       padding: 18px;
-      border: 1px dashed var(--md-sys-color-outline-variant, #cbd5e1);
+      border: none;
       border-radius: var(--rv-r1, 12px);
-      color: var(--md-sys-color-on-surface-variant, #64748b);
-      background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #ffffff) 90%, transparent);
+      color: var(--md-sys-color-on-surface-variant);
+      background: transparent;
       text-align: left;
       pointer-events: none;
     }
@@ -104,12 +144,12 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
     .trend-sample-state mat-icon {
       width: 28px;
       height: 28px;
-      color: var(--md-sys-color-primary, #36618e);
+      color: var(--md-sys-color-primary);
       font-size: 28px;
     }
 
     .trend-sample-state strong {
-      color: var(--md-sys-color-on-surface, #16212e);
+      color: var(--md-sys-color-on-surface);
       font-size: 0.95rem;
     }
 
@@ -117,6 +157,22 @@ export function describeTrendSamples(sampleCount: number, minimumReadySamples = 
       max-width: 65ch;
       font-size: 0.8rem;
       line-height: 1.4;
+    }
+
+    :host-context(html[data-theme='hc']) .zoom-indicator-overlay,
+    :host-context(html[data-theme='hc']) .reset-zoom-btn {
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid #ffffff;
+    }
+
+    @media (max-width: 760px), (pointer: coarse) {
+      .reset-zoom-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+      }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -195,6 +251,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
       this.zoomStartFraction();
       this.zoomEndFraction();
       this.state.theme();
+      this.state.palette();
 
       this.requestDraw();
     });
@@ -445,7 +502,7 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
     }
 
     // Draw gridlines
-    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#e2e8f0');
+    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#d3dfec');
     ctx.strokeStyle = outlineColor;
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
@@ -550,8 +607,9 @@ export class TrendCanvasComponent implements AfterViewInit, OnDestroy {
         ctx.stroke();
         ctx.setLineDash([]);
 
+        const uiFont = this.canvasToken(canvas, '--rvt-ui-font', 'system-ui, sans-serif');
         ctx.fillStyle = errorColor;
-        ctx.font = '10px sans-serif';
+        ctx.font = `10px ${uiFont}`;
         ctx.fillText(ann.label || '', x + 4, pad + 10);
       }
     });

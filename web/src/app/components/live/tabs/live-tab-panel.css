@@ -5,16 +5,22 @@
 
 .tab-content-grid,
 .audit-log-grid {
+  display: grid;
+  gap: 20px;
   min-width: 0;
+}
+
+.tab-content-grid {
+  padding-top: 16px;
 }
 
 .diagnostics-card,
 .snapshots-container-card {
-  border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   padding: 16px;
-  background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
   min-width: 0;
   overflow: hidden;
 }
@@ -31,8 +37,8 @@
 
 .diagnostics-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant, #f1f5f9);
-  color: var(--md-sys-color-on-surface, #0f172a);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
   font-size: 0.85rem;
 }
 
@@ -41,7 +47,7 @@
 }
 
 .diagnostics-table td:first-child {
-  color: var(--md-sys-color-on-surface-variant, #64748b);
+  color: var(--md-sys-color-on-surface-variant);
   font-weight: 500;
 }
 
@@ -62,6 +68,7 @@
 
 .snapshots-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -76,10 +83,10 @@
 }
 
 .snap-card {
-  border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+  border: none;
   border-radius: var(--rv-r2, 8px);
   padding: 12px;
-  background: var(--md-sys-color-surface-container-low, #f8fafc);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .snap-card-header-row {
@@ -114,9 +121,9 @@
   align-items: center;
   margin-bottom: 16px;
   padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+  border: none;
   border-radius: var(--rv-r2, 8px);
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 36%, var(--md-sys-color-surface));
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 36%, var(--md-sys-color-surface-container-low));
 }
 
 .snapshot-compare-panel span {
@@ -143,7 +150,7 @@
 
 .snapshot-compare-panel dd {
   margin: 2px 0 0;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -165,11 +172,11 @@
 }
 
 .snap-mini-kpi span {
-  color: var(--md-sys-color-on-surface-variant, #64748b);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .snap-mini-kpi strong {
-  color: var(--md-sys-color-primary, #0061a4);
+  color: var(--md-sys-color-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -183,8 +190,9 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 60px;
-  color: var(--md-sys-color-on-surface-variant, #94a3b8);
+  padding: 48px 16px;
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
 }
 
 .audit-summary-grid {
@@ -206,10 +214,10 @@
   margin-top: 12px;
   overflow-y: auto;
   border-radius: var(--rv-r2, 8px);
-  border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+  border: none;
   padding: 14px 16px;
-  background: var(--md-sys-color-surface-container-highest, #e6edf5);
-  color: var(--md-sys-color-on-surface, #16212e);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
   font-family: var(--rvt-mono-font, "JetBrains Mono", ui-monospace, monospace);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
@@ -219,6 +227,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .console-logs-list {
@@ -230,41 +240,50 @@
 .console-log-item {
   display: flex;
   gap: 12px;
+  min-width: 0;
 }
 
 .log-stamp {
   flex-shrink: 0;
-  color: var(--md-sys-color-on-surface-variant, #4d5e74);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .log-msg {
-  word-break: break-all;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .log-msg.font-warn {
-  color: var(--md-sys-color-on-warning-container, #8a5a00);
+  color: var(--rv-warn);
 }
 
 .log-msg.font-danger {
-  color: var(--md-sys-color-error, #ba1a1a);
+  color: var(--md-sys-color-error);
 }
 
+:host-context(html[data-theme='hc']) .diagnostics-card,
+:host-context(html[data-theme='hc']) .snapshots-container-card,
+:host-context(html[data-theme='hc']) .snap-card,
+:host-context(html[data-theme='hc']) .snapshot-compare-panel,
 :host-context(html[data-theme='hc']) .event-logger-console {
-  background: var(--md-sys-color-surface, #000000);
-  color: var(--md-sys-color-on-surface, #ffffff);
-  border: 2px solid var(--md-sys-color-outline, #ffffff);
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 1px solid #ffffff !important;
 }
 
 :host-context(html[data-theme='hc']) .log-stamp {
-  color: var(--md-sys-color-on-surface, #ffffff);
+  color: #ffffff;
 }
 
 :host-context(html[data-theme='hc']) .log-msg.font-warn {
-  color: var(--md-sys-color-tertiary, #ffe066);
+  color: var(--rv-warn, #ffd54f);
+  font-weight: 600;
 }
 
 :host-context(html[data-theme='hc']) .log-msg.font-danger {
-  color: var(--md-sys-color-error, #ff8a80);
+  color: var(--rv-bad, #ffffff);
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 @media (max-width: 1023px) {

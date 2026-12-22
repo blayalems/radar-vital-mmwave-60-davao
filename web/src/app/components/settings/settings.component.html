@@ -1,5 +1,5 @@
 <div class="settings-container">
-  <mat-form-field appearance="outline" class="settings-search-field">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="settings-search-field">
     <mat-icon matPrefix>search</mat-icon>
     <input
       matInput
@@ -39,22 +39,24 @@
             </div>
             <mat-slide-toggle [checked]="state.autoDemoOnDisconnect()" (change)="sourceMode.setAutoDemoOnDisconnect($event.checked)" aria-label="Auto-enable Demo on Disconnect"></mat-slide-toggle>
           </div>
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="form-field-full">
             <mat-label>Trainer server origin</mat-label>
             <input matInput [ngModel]="endpointInput()" (ngModelChange)="onEndpointInputChange($event)" placeholder="http://127.0.0.1:8765">
             <mat-hint>Leave blank to use this page origin when served by the trainer (defaults to http://127.0.0.1:8765 in desktop/demo).</mat-hint>
           </mat-form-field>
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="form-field-full">
             <mat-label>Six-digit LAN pairing PIN</mat-label>
             <input matInput type="password" inputmode="numeric" maxlength="6" [ngModel]="pinInput()" (ngModelChange)="pinInput.set($event)" autocomplete="one-time-code">
             <mat-hint>Scan the trainer QR code or enter its one-time PIN. The issued token stays in this browser tab only.</mat-hint>
           </mat-form-field>
-          <button mat-flat-button type="button" (click)="pairWithPin()" [disabled]="connectionBusy() || pinInput().length !== 6" class="mat-tonal-button">
-            <mat-icon>grid_on</mat-icon>Pair with PIN
-          </button>
-          <button mat-flat-button type="button" (click)="reconnectTrainer()" [disabled]="connectionBusy()">
-            <mat-icon>link</mat-icon>{{ connectionBusy() ? 'Connecting...' : 'Connect to trainer' }}
-          </button>
+          <div class="settings-actions-row">
+            <button mat-flat-button type="button" (click)="pairWithPin()" [disabled]="connectionBusy() || pinInput().length !== 6" class="mat-tonal-button">
+              <mat-icon>grid_on</mat-icon>Pair with PIN
+            </button>
+            <button mat-flat-button type="button" (click)="reconnectTrainer()" [disabled]="connectionBusy()">
+              <mat-icon>link</mat-icon>{{ connectionBusy() ? 'Connecting...' : 'Connect to trainer' }}
+            </button>
+          </div>
         </mat-card-content>
       </mat-card>
     }
@@ -87,7 +89,7 @@
           @if (serverLifecycle.platform() === 'exe') {
             <div class="settings-row share-toggle-row">
               <div class="settings-copy">
-                <span class="row-title">Phone access — share on local network</span>
+                <span class="row-title">Phone access on local network</span>
                 <span class="row-description">Allow phones on the same local network to pair and view real-time telemetry.</span>
               </div>
               <mat-slide-toggle [checked]="isSharing()" [disabled]="connectionBusy()" (change)="onShareToggleChange($event.checked)" aria-label="Phone access, share on local network"></mat-slide-toggle>
@@ -105,7 +107,7 @@
                     <div class="pairing-qr-block">
                       <img class="pairing-qr-img" [src]="qr" width="196" height="196"
                            alt="QR code for phone pairing. Scanning opens the trainer pairing link on the phone." />
-                      <span class="pairing-expiry">Scan with the phone camera — no typing needed.</span>
+                      <span class="pairing-expiry">Scan with the phone camera. No typing needed.</span>
                     </div>
                   }
                   <div class="pairing-address-block">
@@ -160,10 +162,10 @@
               <pre>{{ serverLifecycle.logTail().length ? serverLifecycle.logTail().join('\n') : 'No trainer output captured yet.' }}</pre>
             </div>
           } @else {
-            <mat-form-field appearance="outline" class="form-field-full">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="form-field-full">
               <mat-label>Server address</mat-label>
               <input matInput [ngModel]="endpointInput()" (ngModelChange)="onEndpointInputChange($event)" placeholder="http://127.0.0.1:8765">
-              <mat-hint>Run `python radar_vital_trainer.py serve --bind lan`, then pair this device.</mat-hint>
+              <mat-hint>Run <code>python radar_vital_trainer.py serve --bind lan</code>, then pair this device.</mat-hint>
             </mat-form-field>
             <div class="settings-actions-row server-actions">
               <button mat-flat-button type="button" (click)="openPairPage()" [disabled]="connectionBusy()">
@@ -379,7 +381,7 @@
               <span class="row-title">Auto-Lock Timeout</span>
               <span class="row-description">Automatically cover the dashboard when inactive to prevent accidental contact or viewing.</span>
             </div>
-            <mat-button-toggle-group [value]="idleLock.timeoutMinutes()" (change)="idleLock.setTimeoutMinutes($event.value)" aria-label="Idle Lock timeout" class="haptics-toggle-group">
+            <mat-button-toggle-group [value]="idleLock.timeoutMinutes()" (change)="idleLock.setTimeoutMinutes($event.value)" aria-label="Idle Lock timeout" class="haptics-toggle-group idle-lock-toggle-group">
               <mat-button-toggle [value]="0">Off</mat-button-toggle>
               <mat-button-toggle [value]="5">5m</mat-button-toggle>
               <mat-button-toggle [value]="15">15m</mat-button-toggle>
@@ -388,7 +390,7 @@
               <mat-button-toggle [value]="120">2h</mat-button-toggle>
             </mat-button-toggle-group>
           </div>
-          <div class="settings-row" style="margin-top: 16px;">
+          <div class="settings-row lock-now-row">
             <button mat-flat-button type="button" class="mat-tonal-button" (click)="idleLock.lock(); state.triggerHaptic('tap')">
               <mat-icon>lock</mat-icon>Lock now
             </button>

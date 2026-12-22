@@ -202,7 +202,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.state.lastPayload();
       this.state.spark();
       this.state.ctlStatus();
-      this.state.theme(); // Redraw on theme change
+      if (typeof this.state.theme === 'function') this.state.theme();
+      if (typeof this.state.palette === 'function') this.state.palette();
       this.requestCanvasDraw();
     });
 
@@ -210,6 +211,8 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       this.state.sessionItems();
       this.state.sessionNotes();
       this.sessionFilter();
+      if (typeof this.state.theme === 'function') this.state.theme();
+      if (typeof this.state.palette === 'function') this.state.palette();
       this.scheduleSessionSparklines();
     });
 
@@ -969,12 +972,19 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.resetTransform();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
+    const styles = getComputedStyle(document.documentElement);
+    const emptyStroke = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
+    const hrStroke = styles.getPropertyValue('--rv-hr').trim()
+      || styles.getPropertyValue('--rv-brand').trim()
+      || '#b62e63';
+
     if (points.length < 2) {
       // Draw a light dashed line signifying empty/no-data state truthfully
-      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeStyle = emptyStroke;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([2, 2]);
       ctx.beginPath();
@@ -988,14 +998,18 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const minV = Math.min(...points);
     const maxV = Math.max(...points);
     const diff = Math.max(1, maxV - minV);
+    const padY = 2;
+    const plotH = Math.max(1, h - padY * 2);
 
     ctx.beginPath();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#00a496'; // Teal brand line
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hrStroke;
 
     points.forEach((val, idx) => {
       const x = (idx / (points.length - 1)) * w;
-      const y = h - ((val - minV) / diff) * h;
+      const y = h - padY - ((val - minV) / diff) * plotH;
       if (idx === 0) {
         ctx.moveTo(x, y);
       } else {
@@ -1222,18 +1236,37 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Fixed teal/green instrument palette — the scope container is dark in every
-    // theme (see redesign mockup), so themed surface tokens would wash out.
-    const ring = 'rgba(45, 212, 191, 0.16)';
-    const sweepCore = 'rgba(52, 211, 153, 0.55)';
-    const blipColor = '#34d399';
-    const mutedText = 'rgba(148, 197, 190, 0.75)';
+    // Theme-aware clinical palette read at draw time so light/dark/night/hc
+    // and palette switches all render legibly without stark hardcoded black.
     const rootStyles = getComputedStyle(document.documentElement);
+    const isHc = document.documentElement.getAttribute('data-theme') === 'hc';
+    const canvasBg = rootStyles.getPropertyValue('--md-sys-color-surface-container-low').trim()
+      || (isHc ? '#000000' : '#f4f8fd');
+    const outline = rootStyles.getPropertyValue('--md-sys-color-outline-variant').trim()
+      || (isHc ? '#ffffff' : '#d3dfec');
+    const signal = rootStyles.getPropertyValue('--rv-signal').trim()
+      || rootStyles.getPropertyValue('--md-sys-color-tertiary').trim()
+      || (isHc ? '#ffffff' : '#00697d');
+    const hrColor = rootStyles.getPropertyValue('--rv-hr').trim() || (isHc ? '#ffffff' : '#b62e63');
+    const rrColor = rootStyles.getPropertyValue('--rv-rr').trim() || (isHc ? '#ffffff' : '#0e7c72');
+    const mutedText = rootStyles.getPropertyValue('--rv-muted').trim()
+      || rootStyles.getPropertyValue('--md-sys-color-on-surface-variant').trim()
+      || (isHc ? '#ffffff' : '#4d5e74');
+    const onSurface = rootStyles.getPropertyValue('--md-sys-color-on-surface').trim()
+      || (isHc ? '#ffffff' : '#16212e');
     const monoFont = rootStyles.getPropertyValue('--rvt-mono-font').trim() || 'monospace';
     const uiFont = rootStyles.getPropertyValue('--rvt-ui-font').trim() || 'sans-serif';
 
-    // Concentric range rings + crosshairs.
-    ctx.strokeStyle = ring;
+    const outlineRgb = this.parseColorToRgb(outline, { r: 211, g: 223, b: 236 });
+    const signalRgb = this.parseColorToRgb(signal, { r: 0, g: 105, b: 125 });
+    const hrRgb = this.parseColorToRgb(hrColor, { r: 182, g: 46, b: 99 });
+    const rrRgb = this.parseColorToRgb(rrColor, { r: 14, g: 124, b: 114 });
+
+    ctx.fillStyle = canvasBg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle concentric range rings + crosshairs.
+    ctx.strokeStyle = isHc ? 'rgba(255, 255, 255, 0.45)' : `rgba(${outlineRgb}, 0.9)`;
     ctx.lineWidth = 1;
     for (const r of [radius, radius * 0.66, radius * 0.33]) {
       ctx.beginPath();
@@ -1247,50 +1280,50 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.lineTo(cx, cy + radius);
     ctx.stroke();
 
-    // Rotating sweep: a trailing conic gradient sector + a bright leading edge.
-    const angle = (Date.now() / 1500) % (Math.PI * 2);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    const conic = typeof ctx.createConicGradient === 'function' ? ctx.createConicGradient(0, 0, 0) : null;
-    if (conic) {
-      conic.addColorStop(0, 'rgba(52, 211, 153, 0.28)');
-      conic.addColorStop(0.13, 'rgba(52, 211, 153, 0)');
-      conic.addColorStop(1, 'rgba(52, 211, 153, 0)');
-      ctx.fillStyle = conic;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, radius, 0, Math.PI * 0.55);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.strokeStyle = sweepCore;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(radius, 0);
-    ctx.stroke();
-    ctx.restore();
-
     // Dynamic wave ripples + target blip from telemetry heartbeat/breathing.
     const payload = this.state.lastPayload();
     const hasData = payload && payload.radar && payload.radar.human;
 
+    const angle = (Date.now() / 1500) % (Math.PI * 2);
     if (hasData) {
+      // Rotating sweep sector + leading edge when a subject is active.
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      const conic = typeof ctx.createConicGradient === 'function' ? ctx.createConicGradient(0, 0, 0) : null;
+      if (conic) {
+        conic.addColorStop(0, `rgba(${signalRgb}, ${isHc ? 0.2 : 0.22})`);
+        conic.addColorStop(0.14, `rgba(${signalRgb}, 0)`);
+        conic.addColorStop(1, `rgba(${signalRgb}, 0)`);
+        ctx.fillStyle = conic;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, 0, Math.PI * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = `rgba(${signalRgb}, ${isHc ? 0.9 : 0.65})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(radius, 0);
+      ctx.stroke();
+      ctx.restore();
+
       const reportedHr = payload.radar.reported_hr || 70;
       const reportedRr = payload.radar.reported_rr || 15;
       const range = payload.radar.distance_cm || 50;
 
       const hrSpeed = (Date.now() / (60000 / reportedHr)) % 1;
       const hrPulseRadius = radius * 0.33 + (radius * 0.33) * Math.sin(hrSpeed * Math.PI);
-      ctx.fillStyle = 'rgba(45, 212, 191, 0.12)';
+      ctx.fillStyle = `rgba(${hrRgb}, 0.14)`;
       ctx.beginPath();
       ctx.arc(cx, cy, hrPulseRadius, 0, Math.PI * 2);
       ctx.fill();
 
       const rrSpeed = (Date.now() / (60000 / reportedRr)) % 1;
       const rrPulseRadius = radius * 0.66 + (radius * 0.25) * Math.sin(rrSpeed * Math.PI);
-      ctx.strokeStyle = 'rgba(110, 231, 183, 0.40)';
+      ctx.strokeStyle = `rgba(${rrRgb}, 0.45)`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, rrPulseRadius, 0, Math.PI * 2);
@@ -1301,26 +1334,34 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
       const bx = cx + radius * norm * Math.cos(angle);
       const by = cy + radius * norm * Math.sin(angle);
       ctx.save();
-      ctx.fillStyle = blipColor;
+      ctx.fillStyle = signal;
       ctx.beginPath();
       ctx.arc(bx, by, 4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = onSurface;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(bx, by, 6, 0, Math.PI * 2);
+      ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
       ctx.fillStyle = mutedText;
       ctx.font = `600 10px ${monoFont}`;
       ctx.textAlign = 'center';
-      ctx.fillText(`Target ${Math.round(range)} cm`, cx, cy + radius + 14);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`Target ${Math.round(range)} cm`, cx, cy + radius + 12);
     } else {
-      ctx.fillStyle = mutedText;
-      ctx.font = `11px ${uiFont}`;
+      const idleLabel = 'Searching for subject...';
+      ctx.font = `500 12px ${uiFont}`;
+      const metrics = ctx.measureText(idleLabel);
+      const chipW = metrics.width + 18;
+      const chipH = 26;
+      ctx.fillStyle = canvasBg;
+      ctx.fillRect(cx - chipW / 2, cy - chipH / 2, chipW, chipH);
+      ctx.fillStyle = isHc ? onSurface : mutedText;
       ctx.textAlign = 'center';
-      ctx.fillText('Searching for subject…', cx, cy + radius + 14);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(idleLabel, cx, cy);
     }
   }
 
@@ -1348,18 +1389,23 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const rrs = spark.rr;
 
     const styles = getComputedStyle(document.documentElement);
-    const tertiaryColor = styles.getPropertyValue('--md-sys-color-tertiary').trim() || '#00697d';
-    const secondaryColor = styles.getPropertyValue('--md-sys-color-secondary').trim() || '#50617b';
+    const isHc = document.documentElement.getAttribute('data-theme') === 'hc';
+    const hrColor = styles.getPropertyValue('--rv-hr').trim() || (isHc ? '#ffffff' : '#b62e63');
+    const rrColor = styles.getPropertyValue('--rv-rr').trim() || (isHc ? '#ffffff' : '#0e7c72');
     const outlineColor = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
-    const onSurface = styles.getPropertyValue('--md-sys-color-on-surface').trim() || '#4d5e74';
+    const mutedText = styles.getPropertyValue('--rv-muted').trim()
+      || styles.getPropertyValue('--md-sys-color-on-surface-variant').trim()
+      || '#4d5e74';
+    const uiFont = styles.getPropertyValue('--rvt-ui-font').trim() || 'Inter, sans-serif';
 
-    const tertiaryRGB = this.parseColorToRgb(tertiaryColor, { r: 0, g: 105, b: 125 });
-    const secondaryRGB = this.parseColorToRgb(secondaryColor, { r: 80, g: 97, b: 123 });
+    const hrRGB = this.parseColorToRgb(hrColor, { r: 182, g: 46, b: 99 });
+    const rrRGB = this.parseColorToRgb(rrColor, { r: 14, g: 124, b: 114 });
 
     if (!hrs.length) {
-      ctx.fillStyle = onSurface;
-      ctx.font = '11px Inter, sans-serif';
+      ctx.fillStyle = mutedText;
+      ctx.font = `11px ${uiFont}`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText('Awaiting trend data...', w / 2, h / 2);
       return;
     }
@@ -1381,14 +1427,17 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const plotHeight = h - pad * 2;
     if (plotWidth <= 0 || plotHeight <= 0) return;
 
-    const drawLine = (data: number[], color: string, minVal: number, maxVal: number) => {
+    const drawLine = (data: number[], color: string, minVal: number, maxVal: number, dashed = false) => {
       const count = data.length;
       if (count < 2) return;
 
       const diff = Math.max(1, maxVal - minVal);
 
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.setLineDash(dashed ? [4, 3] : []);
       ctx.beginPath();
       let started = false;
 
@@ -1408,12 +1457,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       }
       ctx.stroke();
+      ctx.setLineDash([]);
     };
 
-    // Plot HR (green/teal) ranging roughly between 40 and 160
-    drawLine(hrs, `rgba(${tertiaryRGB}, 0.85)`, 40, 160);
-    // Plot RR using the secondary chart accent.
-    drawLine(rrs, `rgba(${secondaryRGB}, 0.85)`, 5, 35);
+    // Plot HR with --rv-hr (40..160 bpm) and RR with --rv-rr (5..35 br/min) to match legend.
+    drawLine(hrs, `rgba(${hrRGB}, 0.92)`, 40, 160, false);
+    drawLine(rrs, `rgba(${rrRGB}, 0.92)`, 5, 35, isHc);
   }
 
   private parseColorToRgb(color: string, fallback: { r: number; g: number; b: number }): string {

@@ -43,13 +43,16 @@ export interface ReportPreviewDialogData {
       gap: 6px;
       margin-bottom: 12px;
       font-size: 0.875rem;
-      opacity: 0.8;
+      color: var(--md-sys-color-on-surface-variant);
     }
     .preview-json {
+      font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
       font-size: 0.75rem;
       white-space: pre-wrap;
       word-break: break-word;
-      background: var(--md-sys-color-surface-variant, #f1f5f9);
+      background: var(--md-sys-color-surface-container-low);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
       border-radius: 8px;
       padding: 12px;
     }

@@ -346,10 +346,23 @@ html[data-theme="dark"][data-palette="mint"] {
    These are theme-level (palette-independent) since night/hc are fixed themes.
    ========================================================================== */
 html[data-theme="night"] {
+  --md-sys-color-background: #0f0808;
+  --md-sys-color-surface-container-lowest: #140a0a;
+  --md-sys-color-surface-container-highest: #3e2121;
+  --md-sys-color-secondary-container: #331a1a;
+  --md-sys-color-on-secondary-container: #ffdad6;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+  --rv-bg: #0f0808;
+  --rv-ok: #8fae93;
+  --rv-warn: #c79a5a;
+  --rv-bad: #ffb4ab;
   --rv-hr: #ff9fc0;
   --rv-hrc: #4a1029;
-  --rv-rr: #5cd6c8;
-  --rv-rrc: #0a3e38;
+  --rv-rr: #e0a96d;
+  --rv-rrc: #3a2310;
 
   /* Lift muted/dim text to the theme's accessible on-surface-variant tone so
      low-emphasis copy clears WCAG AA instead of inheriting a too-faint value. */
@@ -357,11 +370,19 @@ html[data-theme="night"] {
   --rv-dim: var(--md-sys-color-on-surface-variant, #c3cad6);
 }
 
-html[data-theme="hc"] {
+html[data-theme="hc"],
+html[data-theme="hc"][data-palette] {
   --md-sys-color-background: #000000;
+  --md-sys-color-surface-container-highest: #000000;
   --md-sys-color-secondary-container: #ffffff;
   --md-sys-color-on-secondary-container: #000000;
+  --md-sys-color-on-error: #000000;
   --rv-bg: #000000;
+  --rv-ok: #00e676;
+  --rv-warn: #ffd54f;
+  --rv-bad: #ffffff;
+  --rv-r1: 4px;
+  --rv-r2: 4px;
   /* Monochrome high-contrast: black vital surfaces, white accents. */
   --rv-hr: #ffffff;
   --rv-hrc: #000000;

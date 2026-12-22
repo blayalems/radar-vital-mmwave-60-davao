@@ -1,6 +1,8 @@
 .dialog-content {
-  min-width: 300px;
-  max-width: 420px;
+  width: min(420px, calc(100vw - 48px));
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -73,6 +75,10 @@
 
 .add-profile-form mat-form-field {
   width: 100%;
+}
+
+.uppercase-input {
+  text-transform: uppercase;
 }
 
 .error-text {

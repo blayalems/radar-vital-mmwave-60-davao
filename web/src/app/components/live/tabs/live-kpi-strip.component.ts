@@ -74,4 +74,16 @@ export class LiveKpiStripComponent {
 
   protected frameRateLabel(): string { return this.context().frameRateLabel(); }
   protected targetRangeControlLabel(): string { return this.context().targetRangeControlLabel(); }
+
+  protected hasSparkData(values: readonly number[] | undefined): boolean {
+    if (!values || values.length < 2) return false;
+    let count = 0;
+    for (const val of values) {
+      if (Number.isFinite(val)) {
+        count += 1;
+        if (count >= 2) return true;
+      }
+    }
+    return false;
+  }
 }

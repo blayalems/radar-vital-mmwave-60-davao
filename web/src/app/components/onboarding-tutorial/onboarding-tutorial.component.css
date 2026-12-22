@@ -130,6 +130,35 @@
   overflow-wrap: anywhere;
 }
 
+:host-context(html[data-theme='hc']) .tutorial-hero,
+:host-context(html[data-theme='hc']) .tutorial-legal {
+  border: 1px solid #fff;
+}
+
+:host-context(html[data-theme='hc']) .step-pill {
+  background: #000;
+  color: #fff;
+  border-color: #fff;
+}
+
+:host-context(html[data-theme='hc']) .step-pill mat-icon {
+  color: #fff;
+}
+
+:host-context(html[data-theme='hc']) .step-pill.active {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+
+:host-context(html[data-theme='hc']) .step-pill.active mat-icon {
+  color: #000;
+}
+
+:host-context(html[data-theme='hc']) .tutorial-progress-meter {
+  border: 1px solid #fff;
+}
+
 .step-pill:focus-visible,
 .tutorial-legal a:focus-visible {
   outline: 2px solid var(--md-sys-color-primary, #36618e);

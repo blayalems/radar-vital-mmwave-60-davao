@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, AfterViewInit, OnDestroy, effect, inject, input } from '@angular/core';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
+import { StateService } from '../../services/state.service';
 
 @Component({
   selector: 'overview-sparkline',
@@ -14,10 +15,11 @@ import { ChartRenderSchedulerService } from '../../services/chart-render-schedul
 })
 export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
+  private readonly state = inject(StateService, { optional: true });
 
   // Inputs
   data = input<number[]>([]);
-  color = input<string>('rgba(0, 164, 150, 0.8)');
+  color = input<string>('var(--rv-brand, #36618e)');
   ariaLabel = input<string>('');
 
   @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
@@ -30,9 +32,11 @@ export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      // Bind reactivity to inputs
+      // Bind reactivity to inputs and theme/palette changes
       this.data();
       this.color();
+      this.state?.theme?.();
+      this.state?.palette?.();
 
       this.requestDraw();
     });

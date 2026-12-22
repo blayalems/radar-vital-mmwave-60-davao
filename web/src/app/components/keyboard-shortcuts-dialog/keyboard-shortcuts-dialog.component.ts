@@ -29,6 +29,11 @@ import { MatIconModule } from '@angular/material/icon';
     </mat-dialog-actions>
   `,
   styles: [`
+    :host {
+      display: block;
+      width: min(600px, calc(100vw - 32px));
+      max-width: 100%;
+    }
     .shortcuts-title {
       margin: 0;
       padding: 16px 24px;
@@ -37,6 +42,7 @@ import { MatIconModule } from '@angular/material/icon';
     .shortcuts-content {
       max-height: min(70vh, 660px);
       padding: 8px 24px 24px !important;
+      overflow-y: auto;
     }
     mat-list-item {
       height: auto !important;
@@ -46,32 +52,35 @@ import { MatIconModule } from '@angular/material/icon';
     mat-list-item:last-child {
       border-bottom: none;
     }
+    :host ::ng-deep .mdc-list-item__primary-text {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      width: 100%;
+    }
     .shortcut-key {
       display: inline-flex;
+      flex-wrap: wrap;
       gap: 4px;
       font-weight: bold;
-      min-width: 164px;
-      width: auto;
-      margin-right: 12px;
-      flex-shrink: 0;
-    }
-    @media (max-width: 520px) {
-      .shortcut-key {
-        min-width: 112px;
-        margin-right: 8px;
-      }
+      flex: 0 0 164px;
+      min-width: 0;
     }
     .shortcut-desc {
       display: inline-flex;
       flex-direction: column;
+      flex: 1 1 auto;
       min-width: 0;
       overflow-wrap: anywhere;
       font-family: var(--rvt-ui-font, 'Inter', sans-serif);
       color: var(--md-sys-color-on-surface-variant, #64748b);
     }
     .shortcut-desc small {
-      font-size: 11px;
-      opacity: .8;
+      font-size: 0.72rem;
+      line-height: 1.4;
+      color: var(--md-sys-color-on-surface-variant);
     }
     kbd {
       background-color: var(--md-sys-color-surface-container-high, #f1f5f9);
@@ -82,6 +91,23 @@ import { MatIconModule } from '@angular/material/icon';
       font-variant-numeric: tabular-nums;
       font-size: 13px;
       color: var(--md-sys-color-on-surface, #0f172a);
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 520px) {
+      .shortcuts-title {
+        padding: 16px 16px 10px;
+      }
+      .shortcuts-content {
+        padding: 8px 16px 16px !important;
+      }
+      :host ::ng-deep .mdc-list-item__primary-text {
+        flex-direction: column;
+        gap: 6px;
+      }
+      .shortcut-key {
+        flex: 0 0 auto;
+        width: 100%;
+      }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush

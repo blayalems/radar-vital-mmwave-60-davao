@@ -19,7 +19,7 @@
 .help-header-inner {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -28,6 +28,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .help-main-icon {
@@ -47,15 +49,20 @@
 .help-title-group small {
   font-size: 0.85rem;
   color: var(--md-sys-color-on-surface-variant, #64748b);
+  display: block;
+  max-width: 65ch;
 }
 
 /* Search toolbar */
 .help-search-card {
-  border-radius: 12px !important;
+  border-radius: var(--rv-r1, 12px) !important;
   border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
   box-shadow: none !important;
-  padding: 12px 20px;
-  background: var(--md-sys-color-surface, #ffffff) !important;
+  padding: 16px 20px;
+  background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .search-toolbar-inner {
@@ -63,21 +70,19 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .search-field {
-  flex: 1;
-  min-width: 280px;
-}
-
-.search-field {
-  --mdc-filled-text-field-container-color: var(--md-sys-color-surface-container-low, #f8fafc);
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .shortcut-tip {
+  flex: 0 0 auto;
   font-size: 0.8rem;
   color: var(--md-sys-color-on-surface-variant, #64748b);
+  white-space: nowrap;
 }
 
 .shortcut-tip kbd {
@@ -87,7 +92,27 @@
   border-radius: 4px;
   padding: 2px 6px;
   font-size: 0.75rem;
-  font-family: monospace;
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.toolbar-filter-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.toolbar-row-label {
+  flex: 0 0 108px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 /* Help content layout grid */
@@ -107,13 +132,18 @@
   .help-layout {
     grid-template-columns: 1fr;
   }
+
+  .toolbar-row-label {
+    flex-basis: 100%;
+  }
 }
 
 .category-chips {
   display: flex;
+  flex: 1 1 280px;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .category-chips button.active {
@@ -375,10 +405,12 @@
 }
 
 .header-controls {
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
-  display: grid;
-  gap: 12px;
-  justify-items: end;
+  gap: 10px;
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .schema-progress {
@@ -388,19 +420,22 @@
 
 .topic-links {
   display: flex;
+  flex: 1 1 280px;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 6px;
+  min-width: 0;
 }
 
 .topic-links button {
   background: var(--md-sys-color-surface-container-low);
-  border-radius: 999px;
-  color: var(--md-sys-color-on-surface-variant);
+  border-color: var(--md-sys-color-outline-variant);
+  border-radius: var(--rv-r-pill, 999px);
+  color: var(--md-sys-color-on-surface);
 }
 
 .topic-links button.active {
   background: var(--md-sys-color-primary-container);
+  border-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary-container);
 }
 
@@ -422,40 +457,55 @@
 
 .support-column {
   display: grid;
+  align-content: start;
   gap: 14px;
   min-width: 0;
 }
 
-.checklist-card {
-  background: var(--md-sys-color-surface) !important;
+.recovery-card,
+.checklist-card,
+.legal-card {
+  background: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   min-width: 0;
-  padding: 14px;
+  padding: 16px;
 }
 
-.checklist-card mat-card-header {
+.recovery-card mat-card-header,
+.checklist-card mat-card-header,
+.legal-card mat-card-header {
   align-items: center;
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 12px;
   padding: 0;
 }
 
-.checklist-card mat-card-title {
+.recovery-card mat-card-title,
+.checklist-card mat-card-title,
+.legal-card mat-card-title {
   font-size: 0.94rem;
   font-weight: 700;
 }
 
-.checklist-card mat-card-content {
-  padding: 0;
+.recovery-card mat-card-content,
+.checklist-card mat-card-content,
+.legal-card mat-card-content {
+  padding: 0 !important;
+}
+
+.recovery-actions-list {
+  margin-top: 0;
 }
 
 .checklist-progress {
   color: var(--md-sys-color-on-surface-variant);
   display: flex;
   font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
   justify-content: space-between;
   margin-bottom: 8px;
 }
@@ -495,6 +545,18 @@
   padding-top: 8px;
 }
 
+:host ::ng-deep .recovery-checklist-item mat-list-item {
+  height: auto !important;
+  min-height: 36px;
+  padding-block: 6px;
+}
+
+:host ::ng-deep .recovery-checklist-item .mdc-list-item__primary-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
 :host-context(body[data-view='help']) .help-layout {
   grid-template-columns: minmax(0, 1fr) minmax(280px, 300px);
 }
@@ -502,6 +564,14 @@
 @media (max-width: 992px) {
   :host-context(body[data-view='help']) .help-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .header-controls {
+    align-items: flex-start;
+    margin-left: 0;
+    width: 100%;
   }
 }
 
@@ -514,12 +584,6 @@
   .help-header-card,
   .help-search-card {
     padding: 14px;
-  }
-
-  .header-controls {
-    align-items: start;
-    justify-items: start;
-    width: 100%;
   }
 
   .schema-progress {
@@ -540,6 +604,7 @@
   .shortcut-tip {
     display: block;
     line-height: 1.5;
+    white-space: normal;
   }
 
   .topic-links button {
@@ -549,29 +614,6 @@
   .category-chips button {
     flex: 1 1 auto;
   }
-}
-
-/* ---- Repo-only: Legal & Project Links card (kept from the app; styled with
-   the same card language as the mockup support-column cards). ---------------- */
-.legal-card {
-  background: var(--md-sys-color-surface) !important;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--rv-r1, 12px) !important;
-  box-shadow: none !important;
-  min-width: 0;
-  padding: 14px;
-}
-
-.legal-card mat-card-header {
-  align-items: center;
-  display: flex;
-  margin-bottom: 12px;
-  padding: 0;
-}
-
-.legal-card mat-card-title {
-  font-size: 0.94rem;
-  font-weight: 700;
 }
 
 .legal-links-list {

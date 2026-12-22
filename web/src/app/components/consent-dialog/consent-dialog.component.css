@@ -13,6 +13,10 @@
   background: var(--md-sys-color-surface-container-low, #f4f8fd);
 }
 
+:host-context(html[data-theme='hc']) .consent-hero {
+  border: 1px solid #fff;
+}
+
 .consent-hero h2 {
   margin: 0 !important;
   padding: 0 !important;

@@ -4,6 +4,16 @@
   /* Same sizing as other settings cards — relies on the shared .settings-grid layout. */
 }
 
+.card-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary-container);
+  border-radius: 8px;
+  padding: 8px;
+}
+
 /* Full-width form field inside the card. */
 .form-field-full {
   width: 100%;
@@ -25,6 +35,7 @@
   flex-direction: column;
   gap: 2px;
   flex: 1;
+  min-width: 0;
 }
 
 .row-title {
@@ -37,6 +48,7 @@
 .row-description {
   font-size: 0.8125rem;
   line-height: 1.5;
+  max-width: 65ch;
   color: var(--md-sys-color-on-surface-variant, #49454f);
 }
 

@@ -138,7 +138,8 @@ export class SwitchOperatorDialogComponent implements OnInit {
       data: { recoveryCode },
       disableClose: true,
       panelClass: 'm3-dialog-panel',
-      width: '440px'
+      width: '440px',
+      maxWidth: 'calc(100vw - 24px)'
     });
   }
 

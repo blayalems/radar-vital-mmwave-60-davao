@@ -21,4 +21,8 @@ import { LiveAuditTabViewModel } from '../live-tab-view-models';
 })
 export class LiveAuditTabComponent {
   readonly context = input.required<LiveAuditTabViewModel>();
+
+  protected formatPct(value: string): string {
+    return value === '--' ? '--' : `${value}%`;
+  }
 }

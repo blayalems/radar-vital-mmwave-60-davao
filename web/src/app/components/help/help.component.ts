@@ -106,6 +106,7 @@ export class HelpComponent implements OnInit {
   protected readonly allTopicsVisible = signal(false);
   protected readonly advancedMode = signal(this.storageValue('rvt-help-advanced') === '1');
   protected readonly selectedTopic = signal(this.storageValue('rvt-help-topic') || 'getting_started');
+  protected readonly spotlightActive = signal(false);
   protected readonly expandedTopics = signal<Set<string>>(new Set());
   protected readonly recoverySteps = this.embeddedRecoverySteps();
   protected readonly completedRecoverySteps = signal<Set<string>>(this.readRecoveryProgress());
@@ -135,7 +136,7 @@ export class HelpComponent implements OnInit {
     { id: 'quality', label: 'Quality', icon: 'verified' },
     { id: 'truthfulness', label: 'Truthfulness', icon: 'fact_check' },
     { id: 'reference', label: 'Reference', icon: 'bluetooth' },
-    { id: 'troubleshooting', label: 'Recovery', icon: 'build' },
+    { id: 'troubleshooting', label: 'Troubleshooting', icon: 'build' },
     { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard' }
   ];
 
@@ -222,6 +223,7 @@ export class HelpComponent implements OnInit {
   protected setCategory(category: HelpCategory | 'all'): void {
     this.activeCategory.set(category);
     this.allTopicsVisible.set(category !== 'all');
+    this.spotlightActive.set(false);
     this.state.triggerHaptic('tap');
   }
 
@@ -239,6 +241,7 @@ export class HelpComponent implements OnInit {
     });
     if (expanded) {
       this.selectedTopic.set(topicId);
+      this.spotlightActive.set(false);
       this.writeStorage('rvt-help-topic', topicId);
     }
   }
@@ -248,6 +251,7 @@ export class HelpComponent implements OnInit {
     this.activeCategory.set('all');
     this.allTopicsVisible.set(true);
     this.selectedTopic.set(topicId);
+    this.spotlightActive.set(true);
     this.writeStorage('rvt-help-topic', topicId);
     this.state.triggerHaptic('tap');
     this.cdr.markForCheck();

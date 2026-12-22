@@ -1183,8 +1183,11 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
       data: {
         title: 'Soft-delete recorded session?',
         message: 'Move this recorded session to the trainer trash folder?',
-        confirmLabel: 'Soft-delete session'
+        confirmLabel: 'Soft-delete session',
+        color: 'warn',
+        destructive: true
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (!confirmed) return;

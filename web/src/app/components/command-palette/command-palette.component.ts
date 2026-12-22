@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -39,7 +38,6 @@ interface PaletteCommand {
   selector: 'app-command-palette',
   imports: [
     MatButtonModule,
-    MatChipsModule,
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
@@ -290,6 +288,7 @@ export class CommandPaletteComponent {
             color: 'warn',
             destructive: true
           },
+          panelClass: 'm3-dialog-panel',
           restoreFocus: true
         }).afterClosed());
         if (confirmed) {
@@ -459,6 +458,7 @@ export class CommandPaletteComponent {
         confirmLabel: 'Stop session',
         color: 'warn'
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (!confirmed) return;

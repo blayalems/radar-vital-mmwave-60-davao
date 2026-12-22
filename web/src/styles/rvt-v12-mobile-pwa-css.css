@@ -125,12 +125,21 @@ html[data-theme="dark"] {
 
 /* NIGHT RED THEME */
 html[data-theme="night"] {
+  --md-sys-color-background: #0f0808;
   --md-sys-color-surface: #0f0808;
+  --md-sys-color-surface-container-lowest: #140a0a;
   --md-sys-color-surface-container-low: #1c0d0d;
   --md-sys-color-surface-container: #251212;
   --md-sys-color-surface-container-high: #331a1a;
+  --md-sys-color-surface-container-highest: #3e2121;
   --md-sys-color-on-surface: #ffdad6;
   --md-sys-color-on-surface-variant: #f5c2bc;
+  --md-sys-color-secondary-container: #331a1a;
+  --md-sys-color-on-secondary-container: #ffdad6;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
 
   --md-sys-color-primary: #ffb4ab;
   --md-sys-color-on-primary: #690005;
@@ -159,11 +168,13 @@ html[data-theme="night"] {
 
 /* HIGH CONTRAST THEME */
 html[data-theme="hc"] {
+  --md-sys-color-background: #000000;
   --md-sys-color-surface: #000000;
   --md-sys-color-surface-container-lowest: #000000;
   --md-sys-color-surface-container-low: #000000;
   --md-sys-color-surface-container: #000000;
   --md-sys-color-surface-container-high: #000000;
+  --md-sys-color-surface-container-highest: #000000;
   --md-sys-color-surface-variant: #000000;
   --md-sys-color-on-surface: #ffffff;
   --md-sys-color-on-surface-variant: #ffffff;
@@ -179,8 +190,14 @@ html[data-theme="hc"] {
   --md-sys-color-tertiary-container: #000000;
   --md-sys-color-on-tertiary-container: #ffffff;
   --md-sys-color-error: #ffffff;
+  --md-sys-color-on-error: #000000;
   --md-sys-color-error-container: #000000;
   --md-sys-color-on-error-container: #ffffff;
+  --rv-ok: #00e676;
+  --rv-warn: #ffd54f;
+  --rv-bad: #ffffff;
+  --rv-r1: 4px;
+  --rv-r2: 4px;
 
   /* Legacy mappings */
   --bg: var(--md-sys-color-surface) !important;
@@ -204,8 +221,8 @@ html[data-theme="hc"] {
    TYPOGRAPHY SCALE OVERRIDES
    ========================================== */
 body {
-  font-family: 'Inter', system-ui, sans-serif !important;
-  background-color: var(--md-sys-color-surface) !important;
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, sans-serif) !important;
+  background-color: var(--md-sys-color-background, var(--md-sys-color-surface)) !important;
   color: var(--md-sys-color-on-surface) !important;
   margin: 0;
   padding: 0;
@@ -214,7 +231,7 @@ body {
 
 /* Display / Headline values (telemetry readouts) */
 .k-val, .v.rr, .v, #kpiHr, #kpiRr {
-  font-family: 'Inter', system-ui, sans-serif !important;
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, sans-serif) !important;
   font-variant-numeric: tabular-nums !important;
   font-weight: 800 !important;
   letter-spacing: -0.03em !important;
@@ -223,20 +240,25 @@ body {
 
 /* Title Large / Medium (card headers and section titles) */
 .ct, .brand-label, h2, h3, .topbar h1 {
-  font-family: 'Inter', system-ui, sans-serif !important;
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, sans-serif) !important;
   font-weight: 700 !important;
   letter-spacing: -0.01em !important;
 }
 
 /* Body Large / Medium (labels, notes, tables) */
 .cs, .op-meta, td, th, p, textarea, .m-l {
-  font-family: 'Inter', system-ui, sans-serif !important;
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, sans-serif) !important;
   font-weight: 500 !important;
 }
 
 /* Label Large / Medium (button texts and micro-telemetry) */
-.r-item, .bn-item, .ca-btn, button, .status-txt, .nav-kbd {
-  font-family: 'Inter', system-ui, sans-serif !important;
+.r-item, .bn-item, .ca-btn, button, .status-txt {
+  font-family: var(--rvt-ui-font, 'Inter', 'Figtree', system-ui, sans-serif) !important;
+  font-weight: 600 !important;
+}
+
+.nav-kbd {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace) !important;
   font-weight: 600 !important;
 }
 
@@ -308,8 +330,10 @@ dialog.sheet[open],
   background: var(--md-sys-color-surface-container-low) !important;
 }
 .topbar {
+  background: var(--rv-bg, var(--md-sys-color-background)) !important;
   min-height: var(--topbar-h) !important;
   padding-left: max(var(--gap), var(--sal)) !important;
   padding-right: max(var(--gap), var(--sar)) !important;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant) !important;
+  border-bottom: none;
+  box-shadow: none !important;
 }

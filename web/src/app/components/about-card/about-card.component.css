@@ -56,8 +56,11 @@ mat-card-content {
   color: var(--md-sys-color-on-surface, #e2e2e6);
   padding: 0.6rem 0.9rem;
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 8px;
+}
+
+:host-context(html[data-theme='hc']) .about-copyright {
+  border: 1px solid #fff;
 }
 
 .about-row {
@@ -79,9 +82,9 @@ mat-card-content {
 }
 
 .author-list {
-  list-style: none;
+  list-style: disc;
   margin: 0.3rem 0 0;
-  padding: 0;
+  padding-left: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -90,15 +93,6 @@ mat-card-content {
 .author-list li {
   font-size: 0.85rem;
   color: var(--md-sys-color-on-surface, #e2e2e6);
-  padding-left: 0.75rem;
-  position: relative;
-}
-
-.author-list li::before {
-  content: '•';
-  position: absolute;
-  left: 0;
-  color: var(--md-sys-color-secondary, #625b71);
 }
 
 .about-links {

@@ -105,10 +105,22 @@ html[data-theme='hc'] .kpi-card-spark {
     on-primary: var(--md-sys-color-on-primary),
     primary-container: var(--md-sys-color-primary-container),
     on-primary-container: var(--md-sys-color-on-primary-container),
+    secondary-container: var(--md-sys-color-secondary-container),
+    on-secondary-container: var(--md-sys-color-on-secondary-container),
+    tertiary: var(--md-sys-color-tertiary),
+    on-tertiary: var(--md-sys-color-on-tertiary),
+    tertiary-container: var(--md-sys-color-tertiary-container),
+    on-tertiary-container: var(--md-sys-color-on-tertiary-container),
+    error: var(--md-sys-color-error),
+    on-error: var(--md-sys-color-on-error),
+    error-container: var(--md-sys-color-error-container),
+    on-error-container: var(--md-sys-color-on-error-container),
     surface: var(--md-sys-color-surface),
+    surface-container-lowest: var(--md-sys-color-surface-container-lowest),
     surface-container: var(--md-sys-color-surface-container),
     surface-container-low: var(--md-sys-color-surface-container-low),
     surface-container-high: var(--md-sys-color-surface-container-high),
+    surface-container-highest: var(--md-sys-color-surface-container-highest),
     on-surface: var(--md-sys-color-on-surface),
     on-surface-variant: var(--md-sys-color-on-surface-variant),
     outline: var(--md-sys-color-outline),
@@ -196,13 +208,13 @@ body[data-view='home'] app-home .sandbox-note.connected strong {
 }
 
 html[data-theme='night'] body[data-view='home'] app-home .sandbox-note.connected {
-  background: var(--md-sys-color-success-container) !important;
-  border-color: var(--md-sys-color-success) !important;
-  color: var(--md-sys-color-on-success-container) !important;
+  background: var(--md-sys-color-primary-container) !important;
+  border-color: var(--md-sys-color-outline-variant) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
 }
 
 html[data-theme='night'] body[data-view='home'] app-home .sandbox-note.connected strong {
-  color: var(--md-sys-color-on-success-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
 }
 
 /* The compact readiness-confidence bar is a mobile-only affordance (the desktop
@@ -572,8 +584,21 @@ html[data-theme='hc'] app-topbar .mat-button-toggle-checked {
 
 html[data-theme='hc'] .rail :is(.r-item.active, .r-item.sub.active, .r-item[aria-current='page']) .r-ic,
 html[data-theme='hc'] .rail :is(.r-item.active, .r-item.sub.active, .r-item[aria-current='page']) .material-symbols-rounded {
+  background: transparent !important;
+  color: #fff !important;
+}
+
+html[data-theme='hc'] .rail .op-avatar {
   background: #000 !important;
   color: #fff !important;
+  border: 1px solid #fff !important;
+}
+
+html[data-theme='hc'] body app-home :is(.duration-chip.active, .filter-chip.active),
+html[data-theme='hc'] body app-home :is(.duration-chip.active, .filter-chip.active) * {
+  background: #fff !important;
+  border-color: #fff !important;
+  color: #000 !important;
 }
 
 html[data-theme='hc'] .rail :is(.r-item, .operator) *,
@@ -756,7 +781,7 @@ h1, h2, h3, h4, h5, h6,
 .mat-mdc-card-title,
 .home-stat-title,
 .crumb-title,
-.section-heading,
+.section-heading > :is(h1, h2, h3, h4),
 .nav-heading {
   font-family: var(--md-sys-typescale-title-large-font-family) !important;
   font-weight: var(--md-sys-typescale-title-large-font-weight) !important;
@@ -764,7 +789,6 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .home-stat-line strong,
-.scope-metric strong,
 .reported-hr,
 .reported-rr,
 .live-metric-value,
@@ -775,7 +799,7 @@ h1, h2, h3, h4, h5, h6,
   letter-spacing: -0.04em !important;
 }
 
-/* Restoration of Cyan Tertiary Colors for Stable Physiological Cues */
+/* Clinical Success Semantic Colors for Pass / Stable States */
 .pf-good,
 .pf-good .pf-status-icon,
 .physio-stable,
@@ -784,13 +808,13 @@ h1, h2, h3, h4, h5, h6,
 .status-stable,
 .verdict-pass,
 [data-verdict="pass"] {
-  color: var(--md-sys-color-tertiary, #00a496) !important;
+  color: var(--md-sys-color-success, var(--rv-ok, #256d3b)) !important;
 }
 
 .pf-good-container,
 .status-stable-container {
-  background-color: var(--md-sys-color-tertiary-container, #a5f2e9) !important;
-  color: var(--md-sys-color-on-tertiary-container, #00201d) !important;
+  background-color: var(--md-sys-color-success-container, #c6efc9) !important;
+  color: var(--md-sys-color-on-success-container, #00210c) !important;
 }
 
 /* Scoped Sidenav Rail Overrides (replacing deprecated ::ng-deep) */
@@ -1051,20 +1075,55 @@ app-live .live-tabs-group .mat-mdc-tab .mat-mdc-tab-ripple {
 }
 
 /* Material 3 Tonal Button implementation mapping */
-.mat-mdc-flat-button.mat-tonal-button {
+.mat-mdc-flat-button.mat-tonal-button,
+.mat-mdc-unelevated-button.mat-tonal-button,
+.mat-tonal-button {
   background-color: var(--md-sys-color-secondary-container, #e3edf8) !important;
   color: var(--md-sys-color-on-secondary-container, #16212e) !important;
   font-family: inherit;
-  border-radius: 100px;
+  border-radius: var(--rv-r-pill, 999px);
 }
 
-.mat-mdc-flat-button.mat-tonal-button:not(:disabled):hover {
+.mat-mdc-flat-button.mat-tonal-button:not(:disabled):hover,
+.mat-mdc-unelevated-button.mat-tonal-button:not(:disabled):hover,
+.mat-tonal-button:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e3edf8) 92%, var(--md-sys-color-on-secondary-container, #16212e)) !important;
 }
 
-.mat-mdc-flat-button.mat-tonal-button:not(:disabled):focus-visible {
+.mat-mdc-flat-button.mat-tonal-button:not(:disabled):focus-visible,
+.mat-mdc-unelevated-button.mat-tonal-button:not(:disabled):focus-visible,
+.mat-tonal-button:not(:disabled):focus-visible {
   background-color: color-mix(in srgb, var(--md-sys-color-secondary-container, #e3edf8) 88%, var(--md-sys-color-on-secondary-container, #16212e)) !important;
   outline: 2px solid var(--md-sys-color-primary, #36618e) !important;
+  outline-offset: 2px;
+}
+
+.mat-mdc-button-base:disabled,
+.mdc-button:disabled {
+  opacity: 1 !important;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #16212e) 50%, transparent) !important;
+}
+
+.mat-mdc-flat-button.mat-tonal-button:disabled,
+.mat-mdc-unelevated-button.mat-tonal-button:disabled,
+.mat-tonal-button:disabled {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface, #16212e) 12%, transparent) !important;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #16212e) 52%, transparent) !important;
+}
+
+html[data-theme='hc'] :is(.mat-mdc-flat-button.mat-tonal-button, .mat-mdc-unelevated-button.mat-tonal-button, .mat-tonal-button) {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  border: 1px solid #ffffff !important;
+  border-radius: var(--rv-r2, 4px) !important;
+}
+
+html[data-theme='hc'] :is(.mat-mdc-button-base:disabled, .mdc-button:disabled) {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+  border-style: dashed !important;
+  opacity: 0.72 !important;
 }
 
 app-live .kpi-metric-card:focus-visible {
@@ -1072,21 +1131,29 @@ app-live .kpi-metric-card:focus-visible {
   outline-offset: 3px;
 }
 
-.mat-mdc-flat-button.mat-tonal-button[color="warn"] {
+.mat-mdc-flat-button.mat-tonal-button[color="warn"],
+.mat-mdc-unelevated-button.mat-tonal-button[color="warn"],
+.mat-tonal-button[color="warn"] {
   background-color: var(--md-sys-color-error-container, #ffdad6) !important;
   color: var(--md-sys-color-on-error-container, #410002) !important;
 }
 
-.mat-mdc-flat-button.mat-tonal-button[color="warn"]:not(:disabled):hover {
+.mat-mdc-flat-button.mat-tonal-button[color="warn"]:not(:disabled):hover,
+.mat-mdc-unelevated-button.mat-tonal-button[color="warn"]:not(:disabled):hover,
+.mat-tonal-button[color="warn"]:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--md-sys-color-error-container, #ffdad6) 92%, var(--md-sys-color-on-error-container, #410002)) !important;
 }
 
-.mat-mdc-flat-button.mat-tonal-button[color="primary"] {
+.mat-mdc-flat-button.mat-tonal-button[color="primary"],
+.mat-mdc-unelevated-button.mat-tonal-button[color="primary"],
+.mat-tonal-button[color="primary"] {
   background-color: var(--md-sys-color-primary-container, #d3e4ff) !important;
   color: var(--md-sys-color-on-primary-container, #0c2d4d) !important;
 }
 
-.mat-mdc-flat-button.mat-tonal-button[color="primary"]:not(:disabled):hover {
+.mat-mdc-flat-button.mat-tonal-button[color="primary"]:not(:disabled):hover,
+.mat-mdc-unelevated-button.mat-tonal-button[color="primary"]:not(:disabled):hover,
+.mat-tonal-button[color="primary"]:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--md-sys-color-primary-container, #d3e4ff) 92%, var(--md-sys-color-on-primary-container, #0c2d4d)) !important;
 }
 
@@ -1261,12 +1328,20 @@ body[data-rail-collapsed="1"] .rail .brand-ring.r2 {
    ========================================================================== */
 
 /* ---- v17 flat cards: white surface, outline-variant border, --rv-r1 radius */
-html[data-palette] body .mat-mdc-card {
+html[data-palette] body .mat-mdc-card:not(.verdict-hero-card[data-verdict]) {
   background: var(--md-sys-color-surface-container-lowest, #fff) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
   border-radius: var(--rv-r1, 12px) !important;
   box-shadow: none !important;
   color: var(--md-sys-color-on-surface) !important;
+}
+
+html[data-palette][data-theme='hc'] body .mat-mdc-card.verdict-hero-card[data-verdict] {
+  background: #000 !important;
+  border: 1px solid #fff !important;
+  border-radius: var(--rv-r1, 4px) !important;
+  box-shadow: none !important;
+  color: #fff !important;
 }
 
 /* ---- v17 topbar: actions are standalone 40px outlined circles on the page
@@ -1406,6 +1481,11 @@ html[data-palette] body[data-view='home'] app-home .home-stat-ic {
   height: 50px !important;
   flex: 0 0 50px !important;
 }
+html[data-palette][data-theme='hc'] body[data-view='home'] app-home .home-stat-ic {
+  background: #000 !important;
+  border: 1px solid #fff !important;
+  color: #fff !important;
+}
 
 /* ---- v17 chips (duration/filter/tab): active state is tonal primary-container,
    not a filled primary pill. */
@@ -1433,9 +1513,10 @@ html[data-palette] body app-home .field-label {
   text-transform: none !important;
 }
 
-/* ---- v17 inputs: 42px filled fields on --srf with a 1px outline and 12px
-   radius (`inp` spec in the standalone prototype). Material's notched
-   outline is hidden and the wrapper carries the border instead. */
+/* ---- v17 inputs: compact 42px filled fields on --srf with a 1px outline and
+   --rv-r2 radius. Material's notched outline is hidden on no-label fields and
+   the wrapper carries the border instead. Single-line density applies across
+   Home, Settings, Help, Report, and Idle Lock Overlay (textareas grow freely). */
 html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper.mdc-text-field--no-label {
   background: var(--md-sys-color-surface, #f4f8fd) !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
@@ -1454,25 +1535,47 @@ html[data-palette] body .mat-mdc-form-field.mat-form-field-appearance-outline .m
   background: var(--md-sys-color-surface, #f4f8fd);
   border-radius: var(--rv-r2, 8px);
 }
-html[data-palette] body app-home .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-text-field-wrapper {
+html[data-palette] body :is(app-home, app-settings, app-help, app-report, app-idle-lock-overlay) .mat-mdc-form-field.mat-form-field-appearance-outline:not(:has(textarea)) .mat-mdc-text-field-wrapper {
+  min-height: 42px;
   height: 42px;
 }
-html[data-palette] body app-home .mat-mdc-form-field.mat-form-field-appearance-outline .mat-mdc-form-field-infix {
+html[data-palette] body :is(app-home, app-settings, app-help, app-report, app-idle-lock-overlay) .mat-mdc-form-field.mat-form-field-appearance-outline:not(:has(textarea)) .mat-mdc-form-field-infix {
   min-height: 40px;
-  padding-top: 9px !important;
-  padding-bottom: 9px !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  font-size: 13px;
+}
+html[data-palette] body :is(app-home, app-settings, app-help, app-report, app-idle-lock-overlay) .mat-mdc-form-field.mat-form-field-appearance-outline:not(:has(textarea)) .mdc-text-field--no-label .mat-mdc-form-field-infix {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html[data-palette] body :is(app-home, app-settings, app-help, app-report, app-idle-lock-overlay) .mat-mdc-form-field.mat-form-field-appearance-outline:has(textarea) .mat-mdc-form-field-infix {
+  min-height: 44px;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
   font-size: 13px;
 }
 html[data-palette] body app-home .mat-mdc-form-field .mat-mdc-form-field-subscript-wrapper {
   display: none;
 }
 
-/* ---- v17 section-card headers: 38px rounded-12 icon chip on --card2 with a
-   20px primary icon; 14.5px/700 title; 12px muted subtitle. */
+/* ---- v17 section-card headers: 38px rounded icon chip on surface-container-high
+   with a 20px primary icon; 14.5px/700 title; 12px muted subtitle. Reset MDC's
+   extra avatar-sibling padding so the gap stays a tight 12px. */
 html[data-palette] body .mat-mdc-card .mat-mdc-card-header {
   align-items: center;
   gap: 12px;
   padding: 0 0 14px;
+}
+html[data-palette] body .mat-mdc-card .mat-mdc-card-header-text,
+html[data-palette] body .mat-mdc-card .mat-mdc-card-avatar ~ .mat-mdc-card-header-text,
+html[data-palette] body .mat-mdc-card .mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title,
+html[data-palette] body .mat-mdc-card .mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-subtitle {
+  margin: 0 !important;
+  padding: 0 !important;
 }
 html[data-palette] body .mat-mdc-card [mat-card-avatar] {
   width: 38px !important;
@@ -1498,16 +1601,19 @@ html[data-palette] body .mat-mdc-card .mat-mdc-card-subtitle {
   padding: 0 !important;
 }
 
-/* ---- v17 inputs render one flat field: kill the inner filled-input pill and
-   focus overlay the legacy skin paints inside the wrapper. */
+/* ---- v17 inputs render one flat field: kill the inner filled-input pill,
+   border, min-height, and focus overlay the legacy skin paints inside the wrapper. */
 html[data-palette] body .mat-mdc-form-field .mat-mdc-form-field-focus-overlay {
   background: transparent !important;
 }
 html[data-palette] body .mat-mdc-form-field input.mat-mdc-input-element,
+html[data-palette] body .mat-mdc-form-field textarea.mat-mdc-input-element,
 html[data-palette] body .mat-mdc-form-field .mat-mdc-select {
   background: transparent !important;
-  border: none !important;
+  border: 0 !important;
   box-shadow: none !important;
+  min-height: 0 !important;
+  outline: none !important;
   font-size: 13px !important;
   color: var(--md-sys-color-on-surface) !important;
 }
@@ -1729,6 +1835,11 @@ html[data-palette] body .mat-mdc-unelevated-button > mat-icon {
     font-size: 16px !important;
   }
 
+  html[data-palette] body :is(app-home, app-settings, app-help, app-report, app-idle-lock-overlay) .mat-mdc-form-field.mat-form-field-appearance-outline:not(:has(textarea)) .mat-mdc-text-field-wrapper {
+    min-height: 44px;
+    height: auto;
+  }
+
   html[data-palette] body :is(
     app-topbar .ic-btn,
     app-topbar .tb-more,
@@ -1781,6 +1892,20 @@ html[data-palette] body app-topbar #statusPill .mat-mdc-chip-action-label {
   box-shadow: none !important;
   padding: 0 !important;
 }
+html[data-palette] body app-topbar #statusPill .mdc-evolution-chip__text-label,
+html[data-palette] body app-topbar #statusPill .mat-mdc-chip-action-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+html[data-palette] body app-topbar #statusPill .status-sub {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-palette] body app-topbar #statusPill :is(mat-icon, #statusPillIcon) {
+  margin: 0 !important;
+  flex: 0 0 auto;
+}
 html[data-palette] body app-topbar #statusPill::before,
 html[data-palette] body app-topbar #statusPill::after {
   display: none !important;
@@ -1795,7 +1920,23 @@ html[data-palette] body app-topbar #statusPill .status-dot {
   min-width: 8px !important;
   flex: 0 0 8px !important;
   border-radius: 50% !important;
-  margin-right: 2px;
+  margin-right: 0;
+}
+html[data-palette][data-theme='hc'] body app-topbar #statusPill .status-dot {
+  background: #fff !important;
+}
+html[data-palette][data-theme='hc'] body app-topbar #statusPill.live .status-dot {
+  background: var(--rv-ok, #00e676) !important;
+}
+html[data-palette][data-theme='hc'] body app-topbar #statusPill.demo .status-dot {
+  background: var(--rv-warn, #ffd54f) !important;
+}
+@media (max-width: 760px) {
+  html[data-palette] body app-topbar #statusPill .mdc-evolution-chip__text-label,
+  html[data-palette] body app-topbar #statusPill .mat-mdc-chip-action-label {
+    gap: 0 !important;
+    justify-content: center !important;
+  }
 }
 
 /* ---- The legacy sheet forces every <canvas> to a fixed 230px height, which
@@ -1844,10 +1985,16 @@ html[data-palette] body app-home .session-micro-sparkline {
   .timer,
   .elapsed,
   .ses-timer,
+  .session-timer-group,
+  .status-sub,
   .scope-metric strong,
   .hero-metric strong,
   .home-stat-line,
+  .home-ring strong,
+  .mat-badge-content,
   .sess-table td,
+  table td,
+  table th,
   td.num,
   th.num,
   time,
@@ -1872,9 +2019,9 @@ html[data-palette] body app-home .session-micro-sparkline {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
 }

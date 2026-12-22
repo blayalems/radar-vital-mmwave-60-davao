@@ -25,8 +25,8 @@
 .diagnostics-table td {
   padding: 10px 12px;
   font-size: 0.85rem;
-  color: var(--md-sys-color-on-surface, #0f172a);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant, #f1f5f9);
+  color: var(--md-sys-color-on-surface);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .diagnostics-table tr:last-child td {
@@ -34,7 +34,7 @@
 }
 
 .diagnostics-table td:first-child {
-  color: var(--md-sys-color-on-surface-variant, #64748b);
+  color: var(--md-sys-color-on-surface-variant);
   font-weight: 500;
 }
 
@@ -48,7 +48,8 @@
 .empty-copy {
   margin: 0;
   padding: 10px 4px;
-  color: var(--md-sys-color-on-surface-variant, #64748b);
+  max-width: 65ch;
+  color: var(--md-sys-color-on-surface-variant);
   font-size: 0.82rem;
 }
 
@@ -63,10 +64,15 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: var(--rv-r2, 14px);
-  background: var(--md-sys-color-error-container, rgba(239, 68, 68, 0.05));
-  color: var(--md-sys-color-on-error-container, #410002);
+  border-radius: var(--rv-r2, 8px);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
   font-size: 0.8rem;
+}
+
+.fault-item mat-icon,
+.warning-badge mat-icon {
+  flex-shrink: 0;
 }
 
 .faults-empty {
@@ -76,7 +82,7 @@
   justify-content: center;
   padding: 18px 12px;
   gap: 8px;
-  color: var(--md-sys-color-tertiary, #00a496);
+  color: var(--md-sys-color-success, var(--rv-ok));
   text-align: center;
   font-size: 0.84rem;
 }
@@ -100,6 +106,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .header-actions {
@@ -125,7 +132,8 @@
 .ba-interp {
   margin-top: 12px;
   font-size: 0.9rem;
-  color: var(--md-sys-color-on-surface-variant, #64748b);
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -133,19 +141,30 @@
 }
 
 .ba-interp.warn {
-  color: var(--md-sys-color-error, #ba1a1a);
+  color: var(--md-sys-color-error);
 }
 
 .warning-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--md-sys-color-error-container, #ffdad6);
-  color: var(--md-sys-color-on-error-container, #410002);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--rv-r2, 8px);
   font-weight: 500;
   font-size: 0.8rem;
+}
+
+:host-context(html[data-theme='hc']) .fault-item,
+:host-context(html[data-theme='hc']) .warning-badge {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+}
+
+:host-context(html[data-theme='hc']) .faults-empty {
+  color: var(--rv-ok, #00e676);
 }
 
 @media (max-width: 760px) {

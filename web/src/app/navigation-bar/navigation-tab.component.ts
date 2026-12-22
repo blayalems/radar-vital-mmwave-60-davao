@@ -34,6 +34,13 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       -webkit-tap-highlight-color: transparent;
     }
 
+    a[mat-navigation-tab]:focus-visible,
+    button[mat-navigation-tab]:focus-visible,
+    mat-navigation-tab:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: -2px;
+    }
+
     .mat-navigation-tab-wrapper {
       display: flex;
       flex-direction: column;
@@ -51,23 +58,21 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       justify-content: center;
       height: 32px;
       width: 64px;
-      border-radius: 16px;
+      border-radius: var(--rv-r-pill, 999px);
       color: var(--md-sys-color-on-surface-variant);
-      transition: color var(--md-sys-motion-duration-long1, 300ms) var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+      transition: color 150ms ease-out;
     }
 
     .mat-navigation-tab-pill {
       position: absolute;
       inset: 0;
-      border-radius: 16px;
+      border-radius: var(--rv-r-pill, 999px);
       background-color: var(--md-sys-color-secondary-container);
       opacity: 0;
-      transform: scaleX(0.4);
+      transform: scaleX(0.7);
       z-index: 0;
-      clip-path: path('M 24,8 H 40 A 8,8 0 0,1 48,16 A 8,8 0 0,1 40,24 H 24 A 8,8 0 0,1 16,16 A 8,8 0 0,1 24,8 Z');
-      transition: opacity var(--dur-spring, 500ms) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
-                  transform var(--dur-spring, 500ms) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
-                  clip-path var(--dur-spring, 500ms) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+      transition: opacity 150ms ease-out,
+                  transform 150ms ease-out;
     }
 
     .mat-navigation-tab-icon-container .material-symbols-rounded,
@@ -76,7 +81,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       z-index: 1;
       font-size: 24px;
       font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-      transition: font-variation-settings var(--md-sys-motion-duration-long1, 300ms) var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+      transition: font-variation-settings 150ms ease-out;
     }
 
     .mat-navigation-tab-label {
@@ -86,8 +91,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       line-height: var(--md-sys-typescale-label-medium-line-height, 16px);
       letter-spacing: var(--md-sys-typescale-label-medium-letter-spacing, 0.5px);
       color: var(--md-sys-color-on-surface-variant);
-      transition: color var(--md-sys-motion-duration-long1, 300ms) var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-                  font-weight var(--md-sys-motion-duration-long1, 300ms) var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+      transition: color 150ms ease-out;
       text-align: center;
       /* Allow a second localized line before deliberately truncating labels
          that cannot fit the fixed-height bottom navigation. */
@@ -109,7 +113,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     mat-navigation-tab.active .mat-navigation-tab-pill {
       opacity: 1;
       transform: scaleX(1);
-      clip-path: path('M 16,0 H 48 A 16,16 0 0,1 64,16 A 16,16 0 0,1 48,32 H 16 A 16,16 0 0,1 0,16 A 16,16 0 0,1 16,0 Z');
     }
 
     a[mat-navigation-tab].active .mat-navigation-tab-icon-container,
@@ -129,6 +132,16 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     mat-navigation-tab.active .mat-navigation-tab-label {
       color: var(--md-sys-color-on-surface);
       font-weight: 700;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mat-navigation-tab-icon-container,
+      .mat-navigation-tab-pill,
+      .mat-navigation-tab-icon-container .material-symbols-rounded,
+      .mat-navigation-tab-icon-container mat-icon,
+      .mat-navigation-tab-label {
+        transition-duration: 0.001ms !important;
+      }
     }
   `],
   encapsulation: ViewEncapsulation.None,

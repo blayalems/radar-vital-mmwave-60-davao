@@ -321,6 +321,7 @@ export class IdleLockOverlayComponent {
       disableClose: true,
       panelClass: 'm3-dialog-panel',
       width: '440px',
+      maxWidth: 'calc(100vw - 24px)'
     });
   }
 }

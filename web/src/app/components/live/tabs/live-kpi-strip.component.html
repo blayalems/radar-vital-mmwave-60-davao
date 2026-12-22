@@ -39,6 +39,9 @@
         </div>
         <div class="kpi-card-spark">
           <overview-sparkline [data]="state.spark().hr" color="var(--rv-hr, #b62e63)" [ariaLabel]="chartLabel('Heart rate recent trend', 'reported_hr', 'beats per minute')"></overview-sparkline>
+          @if (!hasSparkData(state.spark().hr)) {
+            <span class="kpi-spark-empty" aria-hidden="true">Waiting for trend</span>
+          }
         </div>
         <div class="kpi-card-footer">
           Ref oximeter: {{ state.lastPayload()?.ble?.hr ? Math.round(state.lastPayload()?.ble?.hr ?? 0) + ' bpm' : 'no reference' }}
@@ -84,6 +87,9 @@
         </div>
         <div class="kpi-card-spark">
           <overview-sparkline [data]="state.spark().rr" color="var(--rv-rr, #0e7c72)" [ariaLabel]="chartLabel('Respiration recent trend', 'reported_rr', 'breaths per minute')"></overview-sparkline>
+          @if (!hasSparkData(state.spark().rr)) {
+            <span class="kpi-spark-empty" aria-hidden="true">Waiting for trend</span>
+          }
         </div>
         <div class="kpi-card-footer">
           Ref oximeter: {{ state.lastPayload()?.ble?.rr ? Math.round(state.lastPayload()?.ble?.rr ?? 0) + ' br/min' : 'no reference' }}
@@ -117,6 +123,9 @@
         </div>
         <div class="kpi-card-spark">
           <overview-sparkline [data]="state.spark().fps" color="var(--md-sys-color-primary, #36618e)" [ariaLabel]="frameRateLabel() + ' Recent trend chart.'"></overview-sparkline>
+          @if (!hasSparkData(state.spark().fps)) {
+            <span class="kpi-spark-empty" aria-hidden="true">Waiting for trend</span>
+          }
         </div>
         <div class="kpi-card-footer">DSP loop speed</div>
       </button>
@@ -148,6 +157,9 @@
         </div>
         <div class="kpi-card-spark">
           <overview-sparkline [data]="state.spark().dist" color="var(--md-sys-color-primary, #36618e)" [ariaLabel]="chartLabel('Target range recent trend', 'distance_cm', 'centimetres')"></overview-sparkline>
+          @if (!hasSparkData(state.spark().dist)) {
+            <span class="kpi-spark-empty" aria-hidden="true">Waiting for trend</span>
+          }
         </div>
         <div class="kpi-card-footer">Placement distance</div>
       </button>

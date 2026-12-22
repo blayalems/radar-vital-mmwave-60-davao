@@ -6,16 +6,20 @@
         <mat-card-subtitle>Reported respiration sequence and recovery context.</mat-card-subtitle>
       </div>
       <div class="trend-actions">
-        <mat-button-toggle-group aria-label="Respiration chart time range">
-          <mat-button-toggle [checked]="context().trendRange() === 30" (click)="context().setTrendRange(30)">30s</mat-button-toggle>
-          <mat-button-toggle [checked]="context().trendRange() === 60" (click)="context().setTrendRange(60)">60s</mat-button-toggle>
-          <mat-button-toggle [checked]="context().trendRange() === 120" (click)="context().setTrendRange(120)">120s</mat-button-toggle>
-          <mat-button-toggle [checked]="context().trendRange() === 'max'" (click)="context().setTrendRange('max')">Max</mat-button-toggle>
+        <mat-button-toggle-group
+          [hideSingleSelectionIndicator]="true"
+          [value]="context().trendRange()"
+          (change)="context().setTrendRange($event.value)"
+          aria-label="Respiration chart time range">
+          <mat-button-toggle [value]="30">30s</mat-button-toggle>
+          <mat-button-toggle [value]="60">60s</mat-button-toggle>
+          <mat-button-toggle [value]="120">120s</mat-button-toggle>
+          <mat-button-toggle [value]="'max'">Max</mat-button-toggle>
         </mat-button-toggle-group>
         <button mat-icon-button type="button" [attr.aria-label]="context().showTable() ? 'Hide data table' : 'Show data table'" (click)="context().showTable.set(!context().showTable()); context().state.triggerHaptic('tap')" [color]="context().showTable() ? 'primary' : null">
           <mat-icon>{{ context().showTable() ? 'grid_on' : 'grid_off' }}</mat-icon>
         </button>
-        <button mat-icon-button type="button" [color]="context().ghostSessionActive() ? 'accent' : null" aria-label="Toggle ghost session overlay" (click)="context().toggleGhostSession()">
+        <button mat-icon-button type="button" [color]="context().ghostSessionActive() ? 'primary' : null" aria-label="Toggle ghost session overlay" (click)="context().toggleGhostSession()">
           <mat-icon>{{ context().ghostSessionActive() ? 'layers_clear' : 'layers' }}</mat-icon>
         </button>
         <button mat-icon-button type="button" aria-label="Reset respiration chart window" (click)="context().resetTrendRange()"><mat-icon>restart_alt</mat-icon></button>

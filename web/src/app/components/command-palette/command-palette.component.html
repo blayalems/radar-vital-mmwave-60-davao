@@ -1,21 +1,10 @@
 <h2 mat-dialog-title>Command Palette</h2>
 <mat-dialog-content class="palette-content">
-  <mat-form-field appearance="outline" class="palette-search">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="palette-search">
     <mat-label>Search commands, help, and shortcuts</mat-label>
     <mat-icon matPrefix>search</mat-icon>
     <input matInput [value]="query()" (input)="updateQuery($event)" cdkFocusInitial autocomplete="off" aria-label="Search commands">
   </mat-form-field>
-
-  <div class="palette-hint" aria-label="Command palette hints">
-    <mat-chip-set>
-      <mat-chip>Navigation</mat-chip>
-      <mat-chip>Session</mat-chip>
-      <mat-chip>Source</mat-chip>
-      <mat-chip>Appearance</mat-chip>
-      <mat-chip>Export</mat-chip>
-      <mat-chip>Support</mat-chip>
-    </mat-chip-set>
-  </div>
 
   <mat-nav-list aria-label="Available commands">
     @for (command of filteredCommands(); track command.id) {

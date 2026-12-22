@@ -71,6 +71,7 @@ export class OperatorHandoffDialogComponent {
         message: 'This copies vitals and alert counts only. Session ID, subject, operator, station, alert text, and free-text notes are excluded. The clipboard clears after 30 seconds when supported.',
         confirmLabel: 'Copy de-ID brief'
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (!confirmed) return;

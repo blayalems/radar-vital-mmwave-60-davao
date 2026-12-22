@@ -1,8 +1,10 @@
 <div class="pin-keyboard-container">
-  <div class="operator-info" *ngIf="operator">
+  @if (operator) {
+  <div class="operator-info">
     <div class="avatar">{{ operator.initials || 'OP' }}</div>
     <div class="name">{{ operator.display_name }}</div>
   </div>
+  }
 
   <div class="pin-display">
     <span class="pin-dot" [class.filled]="pin.length >= 1"></span>
@@ -13,10 +15,15 @@
     <span class="pin-dot" [class.filled]="pin.length >= 6"></span>
   </div>
 
-  <div class="error-text" role="alert" *ngIf="error || lockoutSeconds > 0">
-    <span *ngIf="lockoutSeconds > 0">Too many failed attempts. Try again in {{ lockoutSeconds }} seconds.</span>
-    <span *ngIf="error && lockoutSeconds === 0">{{ error }}</span>
+  @if (error || lockoutSeconds > 0) {
+  <div class="error-text" role="alert">
+    @if (lockoutSeconds > 0) {
+      <span>Too many failed attempts. Try again in {{ lockoutSeconds }} seconds.</span>
+    } @else if (error) {
+      <span>{{ error }}</span>
+    }
   </div>
+  }
 
   <div class="keyboard-grid">
     <button mat-button type="button" (click)="pressKey('1')" [disabled]="loading || lockoutSeconds > 0">1</button>
@@ -38,10 +45,16 @@
     </button>
   </div>
 
-  <div class="actions-row" *ngIf="showCancel || loading">
-    <button mat-button type="button" *ngIf="showCancel" (click)="cancel.emit()" [disabled]="loading">
+  @if (showCancel || loading) {
+  <div class="actions-row">
+    @if (showCancel) {
+    <button mat-button type="button" (click)="cancel.emit()" [disabled]="loading">
       Cancel
     </button>
-    <mat-spinner diameter="20" *ngIf="loading"></mat-spinner>
+    }
+    @if (loading) {
+    <mat-spinner diameter="20"></mat-spinner>
+    }
   </div>
+  }
 </div>

@@ -84,17 +84,17 @@ import { SourceModeService } from '../../services/source-mode.service';
                 </mat-expansion-panel-header>
 
                 <div class="manual-form">
-                  <mat-form-field appearance="outline" class="full-field">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-field">
                     <mat-label>Trainer Address</mat-label>
                     <input matInput class="mono-input" [(ngModel)]="manualAddress" placeholder="http://192.168.1.100:8765" autocomplete="off">
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="full-field">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-field">
                     <mat-label>6-Digit Pairing PIN</mat-label>
                     <input matInput class="mono-input" [(ngModel)]="manualPin" type="text" maxlength="6" pattern="[0-9]*" inputmode="numeric" placeholder="123456" autocomplete="off">
                   </mat-form-field>
 
-                  <button mat-flat-button color="accent" class="connect-submit-btn" type="button" [disabled]="!canConnectManual()" (click)="connectManual()">
+                  <button mat-flat-button color="primary" class="connect-submit-btn" type="button" [disabled]="!canConnectManual()" (click)="connectManual()">
                     Connect & Pair
                   </button>
                 </div>

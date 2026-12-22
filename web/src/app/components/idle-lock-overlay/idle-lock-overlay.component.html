@@ -11,13 +11,13 @@
       </div>
 
       <div class="onboarding-form">
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
           <mat-label>Display Name</mat-label>
           <input
             matInput
             [value]="displayName"
             (input)="updateDisplayName($event)"
-            placeholder="e.g. Dr. Sarah Connor"
+            placeholder="e.g. Operator A"
             autocomplete="off"
             minlength="3"
             maxlength="64">
@@ -27,9 +27,9 @@
           </mat-hint>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
           <mat-label>Initials</mat-label>
-          <input matInput [value]="initials" (input)="initials = inputValue($event)" placeholder="e.g. SC" maxlength="5" autocomplete="off" style="text-transform: uppercase;">
+          <input matInput class="uppercase-input" [value]="initials" (input)="initials = inputValue($event)" placeholder="e.g. OA" maxlength="5" autocomplete="off">
           <mat-hint>2–5 letters</mat-hint>
         </mat-form-field>
 
@@ -100,14 +100,14 @@
           </p>
         </div>
         <div class="reset-code-form">
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
             <mat-label>Recovery Code</mat-label>
             <input matInput
+              class="recovery-code-input"
               [value]="recoveryCode"
               (input)="recoveryCode = inputValue($event)"
               placeholder="XXXX-XXXX-XXXX"
-              autocomplete="off"
-              style="text-transform: uppercase; font-family: var(--rvt-mono-font, monospace); letter-spacing: 0.1em;">
+              autocomplete="off">
             <mat-hint>Format: XXXX-XXXX-XXXX</mat-hint>
           </mat-form-field>
           @if (resetError()) {

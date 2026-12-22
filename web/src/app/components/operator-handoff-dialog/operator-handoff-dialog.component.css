@@ -1,5 +1,14 @@
+:host {
+  display: block;
+  width: min(760px, calc(100vw - 32px));
+  max-width: 100%;
+}
+
 .handoff-dialog {
-  min-width: min(760px, calc(100vw - 40px));
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .handoff-hero {
@@ -9,6 +18,10 @@
   padding: 16px 20px;
   border-radius: var(--rv-r1, 12px);
   background: var(--md-sys-color-surface-container-low);
+}
+
+:host-context(html[data-theme='hc']) .handoff-hero {
+  border: 1px solid #fff;
 }
 
 .handoff-context-copy {
@@ -25,6 +38,11 @@
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.handoff-session-id {
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 h3, h4 {

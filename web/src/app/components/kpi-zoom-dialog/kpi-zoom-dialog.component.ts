@@ -42,7 +42,14 @@ export interface KpiZoomDialogData {
       </div>
 
       <div class="zoom-canvas-container">
-        <canvas #zoomCanvas class="zoom-chart-canvas" role="img" [attr.aria-label]="data.title + ' detailed real-time trend chart'"></canvas>
+        <canvas #zoomCanvas class="zoom-chart-canvas" role="img" [attr.aria-label]="canvasAriaLabel()"></canvas>
+        @if (!hasChartPoints()) {
+          <div class="zoom-empty-state" aria-hidden="true">
+            <mat-icon>show_chart</mat-icon>
+            <strong>Waiting for trend samples</strong>
+            <span>At least two valid readings are required to plot this curve.</span>
+          </div>
+        }
       </div>
 
       @if (hasThresholds()) {
@@ -70,9 +77,10 @@ export interface KpiZoomDialogData {
       margin: 0;
       padding: 16px 24px;
       font-size: 20px;
-      font-weight: 500;
+      font-weight: 600;
     }
     .dialog-title-icon {
+      flex: 0 0 28px;
       font-size: 28px;
       width: 28px;
       height: 28px;
@@ -91,9 +99,11 @@ export interface KpiZoomDialogData {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
       padding: 16px;
-      background: var(--md-sys-color-surface-container-high, #f1f5f9);
-      border-radius: 12px;
+      background: var(--md-sys-color-surface-container-low);
+      border-radius: var(--rv-r1, 12px);
     }
     .hero-value-group {
       display: flex;
@@ -104,11 +114,11 @@ export interface KpiZoomDialogData {
       font-size: 36px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--md-sys-color-on-surface, #0f172a);
+      color: var(--md-sys-color-on-surface);
     }
     .hero-unit {
       font-size: 14px;
-      color: var(--md-sys-color-on-surface-variant, #64748b);
+      color: var(--md-sys-color-on-surface-variant);
       font-weight: 500;
     }
     .hero-meta-group {
@@ -118,18 +128,19 @@ export interface KpiZoomDialogData {
       font-size: 12px;
     }
     .meta-label {
-      color: var(--md-sys-color-on-surface-variant, #64748b);
+      color: var(--md-sys-color-on-surface-variant);
     }
     .meta-value {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
-      color: var(--md-sys-color-primary, #00a496);
+      color: var(--md-sys-color-primary);
     }
     .zoom-canvas-container {
+      position: relative;
       width: 100%;
       height: 180px;
-      background: var(--md-sys-color-surface-container, #ffffff);
-      border: 1px solid var(--md-sys-color-outline-variant, #cbd5e1);
+      background: var(--md-sys-color-surface-container-lowest);
+      border: 1px solid var(--md-sys-color-outline-variant);
       border-radius: var(--rv-r1, 12px);
       overflow: hidden;
     }
@@ -138,18 +149,45 @@ export interface KpiZoomDialogData {
       height: 100%;
       display: block;
     }
+    .zoom-empty-state {
+      position: absolute;
+      inset: 12px;
+      display: grid;
+      place-content: center;
+      justify-items: start;
+      gap: 4px;
+      padding: 12px 16px;
+      color: var(--md-sys-color-on-surface-variant);
+      pointer-events: none;
+    }
+    .zoom-empty-state mat-icon {
+      width: 24px;
+      height: 24px;
+      font-size: 24px;
+      color: var(--md-sys-color-primary);
+    }
+    .zoom-empty-state strong {
+      font-size: 0.9rem;
+      color: var(--md-sys-color-on-surface);
+    }
+    .zoom-empty-state span {
+      max-width: 65ch;
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
     .thresholds-info-box {
       display: flex;
       align-items: center;
       gap: 12px;
       padding: 12px 16px;
-      background: var(--md-sys-color-secondary-container, #e2e8f0);
-      color: var(--md-sys-color-on-secondary-container, #334155);
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
       border-radius: var(--rv-r2, 8px);
       font-size: 13px;
     }
     .info-icon {
-      color: var(--md-sys-color-primary, #36618e);
+      flex-shrink: 0;
+      color: var(--md-sys-color-primary);
     }
     .info-text {
       display: flex;
@@ -157,8 +195,17 @@ export interface KpiZoomDialogData {
       gap: 2px;
     }
     .threshold-vals {
-      opacity: 0.9;
       font-variant-numeric: tabular-nums;
+    }
+    :host-context(html[data-theme='hc']) .zoom-metric-hero,
+    :host-context(html[data-theme='hc']) .zoom-canvas-container,
+    :host-context(html[data-theme='hc']) .thresholds-info-box {
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid #ffffff;
+    }
+    :host-context(html[data-theme='hc']) .info-icon {
+      color: #ffffff;
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -175,10 +222,11 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      // Re-trigger draw on new payload, theme change, or threshold updates
+      // Re-trigger draw on new payload, theme/palette change, or threshold updates
       this.state.lastPayload();
       this.state.spark();
       this.state.theme();
+      this.state.palette();
       this.state.kpiThresholds();
       this.requestDraw();
     });
@@ -205,6 +253,27 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
       case 'fps': return 'speed';
       case 'dist': return 'radar';
     }
+  }
+
+  private getMetricSeries(): number[] {
+    const spark = this.state.spark();
+    switch (this.data.metric) {
+      case 'hr': return spark.hr;
+      case 'rr': return spark.rr;
+      case 'fps': return spark.fps;
+      case 'dist': return spark.dist;
+    }
+  }
+
+  hasChartPoints(): boolean {
+    const data = this.getMetricSeries();
+    const isPositiveMetric = this.data.metric === 'hr' || this.data.metric === 'rr';
+    return data.length >= 2 && data.filter(val => Number.isFinite(val) && (!isPositiveMetric || val > 0)).length >= 2;
+  }
+
+  canvasAriaLabel(): string {
+    const base = `${this.data.title} detailed real-time trend chart`;
+    return this.hasChartPoints() ? base : `${base}. Waiting for trend samples.`;
   }
 
   getCurrentValue(): string {
@@ -291,15 +360,7 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     const innerH = h - pad * 2;
     if (innerW <= 0 || innerH <= 0) return;
 
-    const spark = this.state.spark();
-    let data: number[] = [];
-    switch (this.data.metric) {
-      case 'hr': data = spark.hr; break;
-      case 'rr': data = spark.rr; break;
-      case 'fps': data = spark.fps; break;
-      case 'dist': data = spark.dist; break;
-    }
-
+    const data = this.getMetricSeries();
     const isPositiveMetric = this.data.metric === 'hr' || this.data.metric === 'rr';
     const validPoints = data.filter(val => Number.isFinite(val) && (!isPositiveMetric || val > 0));
     if (data.length < 2 || validPoints.length < 2) return;
@@ -319,13 +380,14 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     const diff = Math.max(1, maxV - minV);
 
     // Draw Grid Lines
-    const rootStyle = getComputedStyle(document.documentElement);
-    const outlineColor = rootStyle.getPropertyValue('--md-sys-color-outline-variant').trim() || '#e2e8f0';
-    const labelColor = rootStyle.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#64748b';
+    const rootStyle = getComputedStyle(canvas);
+    const outlineColor = rootStyle.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
+    const labelColor = rootStyle.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#4d5e74';
     const errorColor = rootStyle.getPropertyValue('--md-sys-color-error').trim() || '#ba1a1a';
+    const uiFont = rootStyle.getPropertyValue('--rvt-ui-font').trim() || 'system-ui, sans-serif';
     ctx.strokeStyle = outlineColor;
     ctx.fillStyle = labelColor;
-    ctx.font = '10px Roboto, sans-serif';
+    ctx.font = `10px ${uiFont}`;
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = pad + (innerH * i / 4);

@@ -72,7 +72,7 @@ describe('IdleLockOverlayComponent first-run display name', () => {
     await fixture.whenStable();
 
     const input = fixture.nativeElement.querySelector(
-      'input[placeholder="e.g. Dr. Sarah Connor"]'
+      'input[placeholder="e.g. Operator A"]'
     ) as HTMLInputElement;
     const requirements = fixture.nativeElement.querySelector('#displayNameRequirements');
     const counter = fixture.nativeElement.querySelector('#displayNameCounter');
@@ -90,7 +90,7 @@ describe('IdleLockOverlayComponent first-run display name', () => {
     await fixture.whenStable();
 
     const input = fixture.nativeElement.querySelector(
-      'input[placeholder="e.g. Dr. Sarah Connor"]'
+      'input[placeholder="e.g. Operator A"]'
     ) as HTMLInputElement;
     input.value = 'A'.repeat(80);
     input.dispatchEvent(new Event('input', { bubbles: true }));

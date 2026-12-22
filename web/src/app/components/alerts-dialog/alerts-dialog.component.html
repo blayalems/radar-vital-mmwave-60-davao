@@ -12,7 +12,7 @@
     <div class="alerts-list" role="list" aria-label="Live alert history">
       @for (alert of alerts(); track alert.id) {
         <div role="listitem" class="alert-row">
-          <mat-icon class="alert-icon" [class.critical]="alert.severity === 'critical'" aria-hidden="true">{{ alert.severity === 'critical' ? 'error' : 'warning' }}</mat-icon>
+          <mat-icon class="alert-icon" [class.critical]="alert.severity === 'critical'" [class.info]="alert.severity === 'info'" aria-hidden="true">{{ alert.severity === 'critical' ? 'error' : alert.severity === 'info' ? 'info' : 'warning' }}</mat-icon>
           <div class="alert-body">
             <div class="alert-msg">{{ alert.msg }}</div>
             <div class="alert-meta">{{ alert.source || 'telemetry' }} | {{ alert.ts | date:'mediumTime' }} @if (alert.snoozedUntil) { | Snoozed }</div>

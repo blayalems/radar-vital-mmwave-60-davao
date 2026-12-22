@@ -22,7 +22,7 @@
   box-shadow: none !important;
   background: var(--md-sys-color-surface-container) !important;
   color: var(--md-sys-color-on-surface);
-  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-radius 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out;
 }
 
 /* Selector card */
@@ -141,6 +141,18 @@
   color: var(--md-sys-color-on-primary-container);
 }
 
+:host-context(html[data-theme='hc']) .session-chip {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+:host-context(html[data-theme='hc']) .session-chip.selected {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
 .session-chip:disabled {
   cursor: default;
   opacity: 0.56;
@@ -154,7 +166,7 @@
 }
 
 /* =========================================================================
-   Verdict hero — tinted by pass/warn/fail, large filled symbol + mono badge.
+   Verdict hero — tinted by pass/warn/fail, flat circular tonal symbol badge.
    ========================================================================= */
 .verdict-hero-card {
   border-radius: var(--rv-r1) !important;
@@ -163,13 +175,13 @@
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container) !important;
   color: var(--md-sys-color-on-surface);
-  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
 }
 
 .verdict-hero-card[data-verdict="ready"],
 .verdict-hero-card[data-verdict="pass"] {
-  background: var(--okc, var(--md-sys-color-success-container)) !important;
-  color: var(--ok, var(--md-sys-color-on-success-container));
+  background: var(--md-sys-color-success-container, #c6efc9) !important;
+  color: var(--md-sys-color-on-success-container, #00210c);
   border-color: transparent;
 }
 
@@ -178,8 +190,8 @@
 .verdict-hero-card[data-verdict="deferred"],
 .verdict-hero-card[data-verdict="schema_warning"],
 .verdict-hero-card[data-verdict="provenance_warning"] {
-  background: var(--wrnc, var(--md-sys-color-warning-container)) !important;
-  color: var(--wrn, var(--md-sys-color-on-warning-container));
+  background: var(--md-sys-color-warning-container, #ffe3b3) !important;
+  color: var(--md-sys-color-on-warning-container, #2a1800);
   border-color: transparent;
 }
 
@@ -188,9 +200,13 @@
 .verdict-hero-card[data-verdict="not_ready"],
 .verdict-hero-card[data-verdict="degraded_signal"],
 .verdict-hero-card[data-verdict="firmware_rejected"] {
-  background: var(--errc, var(--md-sys-color-error-container)) !important;
-  color: var(--err, var(--md-sys-color-on-error-container));
+  background: var(--md-sys-color-error-container, #ffdad6) !important;
+  color: var(--md-sys-color-on-error-container, #410002);
   border-color: transparent;
+}
+
+:host-context(html[data-theme='hc']) .verdict-hero-card[data-verdict] {
+  border-color: #ffffff;
 }
 
 .verdict-banner-inner {
@@ -213,7 +229,6 @@
   font-size: 0.78rem;
   font-weight: 600;
   color: inherit;
-  opacity: 0.85;
 }
 
 .verdict-meta h2 {
@@ -221,15 +236,15 @@
   margin: 2px 0 4px;
   font-weight: 800;
   letter-spacing: -0.3px;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .verdict-meta p {
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   margin: 0;
-  opacity: 0.85;
   line-height: 1.45;
-  max-width: 60ch;
+  max-width: 65ch;
+  color: inherit;
 }
 
 .verdict-badge-box {
@@ -237,34 +252,49 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 0 10px;
+  gap: 6px;
+  padding: 0 8px;
   flex-shrink: 0;
 }
 
-/* Large filled Material symbol, matching the mockup hero glyph. */
+/* Flat circular tonal icon badge without a nested bordered box. */
 .verdict-badge-icon {
-  font-size: 44px;
-  width: 44px;
-  height: 44px;
-  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 44;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 32px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 32;
+}
+
+.verdict-hero-card[data-verdict="ready"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="pass"] .verdict-badge-icon {
+  color: var(--md-sys-color-success, #256d3b);
+}
+
+.verdict-hero-card[data-verdict="conditional"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="warn"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="deferred"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="schema_warning"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="provenance_warning"] .verdict-badge-icon {
+  color: var(--rv-warn, #8a5a00);
+}
+
+.verdict-hero-card[data-verdict="unready"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="fail"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="not_ready"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="degraded_signal"] .verdict-badge-icon,
+.verdict-hero-card[data-verdict="firmware_rejected"] .verdict-badge-icon {
+  color: var(--md-sys-color-error, #ba1a1a);
 }
 
 .verdict-badge-label {
   font-family: var(--rvt-mono-font);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.verdict-hero-card .verdict-badge-box {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  border-radius: var(--rv-r2, 8px);
-  padding: 10px 14px;
-}
-
-.verdict-hero-card[data-verdict] .verdict-badge-icon {
-  opacity: 0.95;
+  letter-spacing: 0.08em;
 }
 
 /* =========================================================================
@@ -280,6 +310,19 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-primary);
   border-radius: 12px;
+}
+
+.compare-card-header {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.compare-card-header .compare-export-btn {
+  margin-left: auto;
+  align-self: center;
+  flex-shrink: 0;
 }
 
 /* Two-column layout */
@@ -319,6 +362,7 @@
 .attributes-table td {
   padding: 10px 12px;
   font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
@@ -339,6 +383,7 @@
 /* Numeric/value cells use mono with tight tracking */
 .attributes-table td:last-child strong {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -351,14 +396,13 @@
   margin-top: 14px;
 }
 
+.form-field-full {
+  width: 100%;
+}
+
 .report-textarea {
   width: 100%;
   min-height: 120px;
-  padding: 12px;
-  border-radius: var(--rv-r2);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
-  color: var(--md-sys-color-on-surface);
   font-family: inherit;
   font-size: 0.9rem;
   resize: vertical;
@@ -372,6 +416,19 @@
   margin-top: 4px;
 }
 
+.notes-action-row button[color="warn"] {
+  color: var(--md-sys-color-error);
+}
+
+.settings-help-text {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.775rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant);
+  max-width: 65ch;
+}
+
 /* =========================================================================
    Sign-off, analysis, comparison cards.
    ========================================================================= */
@@ -383,12 +440,32 @@
   align-items: start;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(180px, 1fr) minmax(130px, 0.45fr) minmax(260px, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.55fr) minmax(0, 1.45fr) auto;
   margin-top: 14px;
+}
+
+.signoff-fields mat-form-field {
+  min-width: 0;
+  width: 100%;
 }
 
 .signoff-comment {
   width: 100%;
+}
+
+@media (max-width: 1199px) {
+  .signoff-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .signoff-fields .signoff-comment {
+    grid-column: 1 / -1;
+  }
+
+  .signoff-fields button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 
 .compare-grid {
@@ -400,11 +477,19 @@
 
 .compare-item {
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r2);
   display: grid;
   gap: 6px;
   padding: 12px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:host-context(html[data-theme='hc']) .compare-item,
+:host-context(html[data-theme='hc']) .quality-stat,
+:host-context(html[data-theme='hc']) .quality-category,
+:host-context(html[data-theme='hc']) .canvas-plot-wrap {
+  border: 1px solid #ffffff;
 }
 
 .compare-item strong {
@@ -445,11 +530,11 @@
 
 .objective-report-grid .compare-item[data-report-status='blocked'],
 .objective-report-grid .compare-item[data-report-status='inconclusive'] {
-  border-color: var(--md-sys-color-error);
+  background: color-mix(in srgb, var(--md-sys-color-error-container) 36%, var(--md-sys-color-surface-container-low));
 }
 
 .objective-report-grid .compare-item[data-report-status='descriptive'] {
-  border-color: var(--md-sys-color-secondary);
+  background: color-mix(in srgb, var(--md-sys-color-secondary-container) 45%, var(--md-sys-color-surface-container-low));
 }
 
 .analysis-choice-row {
@@ -472,6 +557,18 @@
   color: var(--md-sys-color-on-primary-container);
 }
 
+:host-context(html[data-theme='hc']) .analysis-choice-row button {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+:host-context(html[data-theme='hc']) .analysis-choice-row button.selected {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
 .analysis-evidence-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -492,6 +589,7 @@
 .analysis-evidence-grid strong {
   color: var(--md-sys-color-on-surface);
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
@@ -501,6 +599,7 @@
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+  max-width: 65ch;
 }
 
 .error-text {
@@ -522,8 +621,19 @@
     grid-template-columns: 1fr;
   }
 
+  .signoff-fields button {
+    justify-self: stretch;
+  }
+
   .report-trends-content {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .compare-card-header .compare-export-btn {
+    margin-left: 0;
+    width: 100%;
   }
 }
 
@@ -765,7 +875,6 @@
   width: 100%;
   height: 180px;
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--rv-r2);
   overflow: hidden;
 }
@@ -789,12 +898,12 @@
 .report-empty-state mat-card-content {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding: 40px 32px;
   gap: 12px;
   color: var(--md-sys-color-on-surface-variant);
-  text-align: left;
+  text-align: center;
   max-width: 65ch;
   margin: 24px auto;
 }
@@ -815,7 +924,6 @@
 
 .report-empty-state p {
   font-size: 0.9rem;
-  opacity: 0.85;
   margin: 0;
   line-height: 1.5;
   max-width: 65ch;
@@ -824,7 +932,7 @@
 .report-empty-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
   margin-top: 4px;
 }
@@ -839,7 +947,7 @@
   margin: 14px 0 16px;
 }
 
-/* Quick-stat tile: --srf bg + --out border + --r2 radius, mono value. */
+/* Quick-stat tile: flat tonal fill without duplicate bordered card chrome. */
 .quality-stat {
   display: flex;
   flex-direction: column;
@@ -847,7 +955,6 @@
   padding: 12px 14px;
   border-radius: var(--rv-r2);
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .quality-stat-label {
@@ -871,12 +978,14 @@
   border-collapse: collapse;
   margin-bottom: 16px;
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .quality-metrics-table th,
 .quality-metrics-table td {
   padding: 9px 10px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-variant-numeric: tabular-nums;
 }
 
 .quality-metrics-table thead th {
@@ -903,6 +1012,7 @@
 
 .quality-metrics-table tbody td {
   font-family: var(--rvt-mono-font);
+  font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -932,10 +1042,10 @@
   height: 16px;
 }
 
-/* v17 passing gates are success-green pills (okc / ok). */
+/* v17 passing gates are success-green pills. */
 .quality-gate-chip[data-passed='true'] {
   background: var(--md-sys-color-success-container, #c6efc9);
-  color: var(--md-sys-color-success, #256d3b);
+  color: var(--md-sys-color-on-success-container, #00210c);
   border-color: transparent;
 }
 
@@ -960,7 +1070,6 @@
   padding: 10px 12px;
   border-radius: var(--rv-r2);
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .quality-category mat-icon {
@@ -970,8 +1079,8 @@
   height: 20px;
 }
 
-.quality-category[data-status='pass'] mat-icon { color: var(--md-sys-color-tertiary); }
-.quality-category[data-status='warn'] mat-icon { color: var(--md-sys-color-on-warning-container); }
+.quality-category[data-status='pass'] mat-icon { color: var(--md-sys-color-success, #256d3b); }
+.quality-category[data-status='warn'] mat-icon { color: var(--rv-warn, #8a5a00); }
 .quality-category[data-status='fail'] mat-icon { color: var(--md-sys-color-error); }
 
 .quality-category-copy {
@@ -1018,12 +1127,14 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .compare-delta-table th,
 .compare-delta-table td {
   padding: 9px 10px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-variant-numeric: tabular-nums;
 }
 
 .compare-delta-table thead th {
@@ -1052,7 +1163,7 @@
   color: var(--md-sys-color-on-surface);
 }
 
-.delta-cell[data-tone='better'] { color: var(--md-sys-color-tertiary); font-weight: 700; }
+.delta-cell[data-tone='better'] { color: var(--md-sys-color-success, #256d3b); font-weight: 700; }
 .delta-cell[data-tone='worse'] { color: var(--md-sys-color-error); font-weight: 700; }
 
 .quality-stat small {
@@ -1098,5 +1209,18 @@
   .session-dropdown-field {
     max-width: none;
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selector-card,
+  .quality-card,
+  .attributes-card,
+  .notes-card,
+  .signoff-card,
+  .analysis-card,
+  .report-trends-card,
+  .verdict-hero-card {
+    transition: none !important;
   }
 }

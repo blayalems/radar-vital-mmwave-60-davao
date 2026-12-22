@@ -82,23 +82,14 @@ h2 {
   margin-top: 0;
 }
 
-.pin-display {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
+.uppercase-input {
+  text-transform: uppercase;
 }
 
-.pin-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--md-sys-color-outline);
-  transition: background-color 150ms ease-out, border-color 150ms ease-out;
-}
-
-.pin-dot.filled {
-  background-color: var(--md-sys-color-primary);
-  border-color: var(--md-sys-color-primary);
+.recovery-code-input {
+  text-transform: uppercase;
+  font-family: var(--rvt-mono-font, 'JetBrains Mono', monospace);
+  letter-spacing: 0.1em;
 }
 
 .error-text {
@@ -109,55 +100,19 @@ h2 {
   font-weight: 500;
 }
 
-.keyboard-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  width: 100%;
-  max-width: 240px;
-}
-
-.keyboard-grid button {
-  height: 48px;
-  width: 48px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 12%, transparent);
-  background: var(--md-sys-color-surface-container-low);
-  color: var(--md-sys-color-on-surface);
-  font-size: 1.25rem;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  min-width: unset;
-}
-
-.keyboard-grid button:active {
-  background: var(--md-sys-color-surface-container-highest);
-}
-
-.keyboard-grid button.key-clear {
-  color: var(--md-sys-color-error);
-  font-weight: 600;
-}
-
-.keyboard-grid button.key-backspace {
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.keyboard-grid button.key-backspace span {
-  font-size: 1.25rem;
-}
-
 /* Profiles List Styles */
 .profiles-list-container {
   max-height: 240px;
   overflow-y: auto;
   margin-block: 16px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 15%, transparent);
-  border-radius: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--rv-r1, 12px);
   background: var(--md-sys-color-surface-container-low);
+}
+
+:host-context(html[data-theme='hc']) .idle-lock-panel,
+:host-context(html[data-theme='hc']) .profiles-list-container {
+  border-color: #fff;
 }
 
 .profiles-list {
@@ -205,15 +160,17 @@ h2 {
   margin-top: 24px;
 }
 
-.select-actions {
-  justify-content: center;
-  margin-top: 16px;
+.actions-row button[mat-flat-button][disabled] {
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  opacity: 1;
 }
 
-.add-op-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+:host-context(html[data-theme='hc']) .actions-row button[mat-flat-button][disabled] {
+  background: #000 !important;
+  color: #fff !important;
+  border: 1px dashed #fff;
 }
 
 .spinner-container {
@@ -249,7 +206,6 @@ h2 {
 .forgot-pin-link {
   font-size: 0.8rem;
   color: var(--md-sys-color-on-surface-variant);
-  opacity: 0.8;
 }
 
 .host-reset-link {
@@ -285,11 +241,5 @@ h2 {
 
   .actions-row {
     margin-top: 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pin-dot {
-    transition: none;
   }
 }

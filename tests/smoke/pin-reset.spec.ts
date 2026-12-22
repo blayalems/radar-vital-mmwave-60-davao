@@ -92,8 +92,8 @@ test.describe('PIN recovery code flow', () => {
     await expect(page.locator('section.idle-lock-overlay')).toBeVisible();
     await expect(page.locator('.onboarding-flow')).toBeVisible();
 
-    await page.getByPlaceholder('e.g. Dr. Sarah Connor').fill('Reset Test User');
-    await page.getByPlaceholder('e.g. SC').fill('RT');
+    await page.getByPlaceholder('e.g. Operator A').fill('Reset Test User');
+    await page.getByPlaceholder('e.g. OA').fill('RT');
     await pressOnboardingPin(page, '123456');
 
     // Intercept profile creation response to capture recovery code

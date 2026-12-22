@@ -7,7 +7,7 @@
        duplicate. Show it only in genuine trainer-connected sessions. -->
   @if (!state.demoMode() && !state.autoDemoActive()) {
   <div class="sandbox-note" [class.connected]="state.ctlStatus()?.ok && state.ctlStatus()?.mode !== 'sandbox'">
-    <mat-icon class="status-icon">
+    <mat-icon class="status-icon" aria-hidden="true">
       {{ state.ctlStatus()?.mode === 'sandbox' ? 'warning' : 'cloud_done' }}
     </mat-icon>
     <div class="sandbox-note-copy">
@@ -44,25 +44,17 @@
   }
 
   <!-- READINESS AND KPI SCOREBOARD -->
-  <div class="mobile-ready-stack">
-    <div class="mobile-confidence-card">
-      <div class="mobile-confidence-head">
-        <span>Session Readiness Confidence</span>
-        <strong><span>{{ readinessPercentage() }}</span><em>%</em></strong>
-      </div>
-      <div class="ready-progress-track">
-        <span class="ready-progress-fill" [style.width.%]="readinessPercentage()"></span>
-      </div>
-    </div>
-  </div>
-
   <div class="home-summary-grid">
     <!-- OVERALL READINESS SCORE -->
     <mat-card class="home-stat-card home-stat-readiness">
       <div class="home-stat-ic home-stat-ring">
-        <div class="home-ring" [attr.data-pct]="readinessPercentage()">
-          <strong>{{ readinessPercentage() }}</strong>
-          <small>%</small>
+        <div
+          class="home-ring"
+          [attr.data-pct]="readinessPercentage()"
+          [style.--pct]="readinessPercentage()"
+          [class.ready]="readinessPercentage() >= 80 && readinessPercentage() < 100"
+          [class.complete]="readinessPercentage() === 100">
+          <span class="home-ring-value"><strong>{{ readinessPercentage() }}</strong><small>%</small></span>
         </div>
       </div>
       <div class="home-stat-copy">
@@ -76,7 +68,7 @@
 
     <!-- PREFLIGHT CHECKS PASSED -->
     <mat-card class="home-stat-card">
-      <div class="home-stat-ic home-stat-checks">
+      <div class="home-stat-ic home-stat-checks" [class.all-good]="preflightChecksSignal().length > 0 && checksPassedCount() === preflightChecksSignal().length">
         <mat-icon aria-hidden="true">check_circle</mat-icon>
       </div>
       <div class="home-stat-copy">
@@ -107,7 +99,7 @@
     <!-- ENVIRONMENT AND STATION -->
     <mat-card class="home-stat-card">
       <div class="home-stat-ic home-stat-environment">
-        <mat-icon aria-hidden="true">monitor_heart</mat-icon>
+        <mat-icon aria-hidden="true">sensors</mat-icon>
       </div>
       <div class="home-stat-copy">
         <div class="home-stat-title">Environment</div>
@@ -182,7 +174,7 @@
         <div class="setup-field">
           <label class="field-label" id="radarPortLabel">{{ 'home.radarPort' | translate:i18n.locale():i18n.revision() }}</label>
           <div class="field-controls">
-            <mat-form-field appearance="outline" class="form-field-full">
+            <mat-form-field appearance="outline" class="form-field-full" subscriptSizing="dynamic">
               <mat-select [ngModel]="state.setup().radar_port" (ngModelChange)="updateSetup('radar_port', $event); onFormChange()" aria-labelledby="radarPortLabel">
                 @if (state.setup().radar_port && !radarPorts().includes(state.setup().radar_port)) {
                 <mat-option [value]="state.setup().radar_port">{{ state.setup().radar_port }}</mat-option>
@@ -193,7 +185,7 @@
               </mat-select>
             </mat-form-field>
             <button mat-flat-button (click)="scanSerialPorts()" [disabled]="isScanningPorts()" class="mat-tonal-button icon-action-btn" [attr.aria-label]="'home.scanPorts' | translate:i18n.locale():i18n.revision()">
-              <mat-icon>{{ isScanningPorts() ? 'sync' : 'refresh' }}</mat-icon>
+              <mat-icon aria-hidden="true">{{ isScanningPorts() ? 'sync' : 'refresh' }}</mat-icon>
             </button>
           </div>
         </div>
@@ -201,18 +193,18 @@
         <!-- BLE SCANNER -->
         <div class="setup-field">
           <label class="field-label" id="bleAddressLabel">{{ 'home.bleAddress' | translate:i18n.locale():i18n.revision() }}</label>
-          <div class="field-controls">
-            <mat-form-field appearance="outline" class="form-field-full">
+          <div class="field-controls ble-controls">
+            <mat-form-field appearance="outline" class="form-field-full" subscriptSizing="dynamic">
               <input matInput [ngModel]="state.setup().ble_address" (ngModelChange)="updateSetup('ble_address', $event)" (blur)="onFormChange()" placeholder="10:22:33:9E:8F:63" aria-labelledby="bleAddressLabel">
             </mat-form-field>
             <button mat-flat-button (click)="scanBleDevices()" [disabled]="isScanningBle()" class="mat-tonal-button icon-action-btn pair-sensor-btn" aria-label="Pair BLE oximeter">
-              <mat-icon>{{ isScanningBle() ? 'sync' : 'bluetooth' }}</mat-icon>
+              <mat-icon aria-hidden="true">{{ isScanningBle() ? 'sync' : 'bluetooth' }}</mat-icon>
               <span>Pair sensor</span>
             </button>
           </div>
           @if (bleScanError()) {
           <div class="ble-empty-state" role="alert">
-            <mat-icon>error_outline</mat-icon>
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
             <span>{{ bleScanError() }}</span>
           </div>
           } @else if (bleDeviceRows().length > 0) {
@@ -237,7 +229,7 @@
           </div>
           } @else if (bleScanAttempted() && !isScanningBle()) {
           <div class="ble-empty-state" role="status">
-            <mat-icon>bluetooth_disabled</mat-icon>
+            <mat-icon aria-hidden="true">bluetooth_disabled</mat-icon>
             <span>No BLE oximeters found. Confirm Bluetooth is on, power-cycle the oximeter, and keep it near this device before scanning again.</span>
           </div>
           }
@@ -250,7 +242,7 @@
             <p>Checks one local AiLink FFE0/FFE2 GATT notification for APK/EXE validation. The trainer remains the recorded session data source.</p>
           </div>
           <button mat-flat-button type="button" (click)="validateNativeBleReference()" [disabled]="isValidatingNativeBle()" class="mat-tonal-button">
-            <mat-icon>{{ isValidatingNativeBle() ? 'sync' : 'bluetooth_searching' }}</mat-icon>
+            <mat-icon aria-hidden="true">{{ isValidatingNativeBle() ? 'sync' : 'bluetooth_searching' }}</mat-icon>
             {{ isValidatingNativeBle() ? 'Validating...' : 'Validate native GATT' }}
           </button>
           @if (nativeBleProbeStatus()) {
@@ -261,7 +253,7 @@
 
         <div class="setup-field">
           <label class="field-label" id="subjectProfileLabel">Subject profile</label>
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" class="form-field-full" subscriptSizing="dynamic">
             <mat-select [ngModel]="state.setup().subject_profile_id" [disabled]="subjectProfilesLoading()" (ngModelChange)="updateSetup('subject_profile_id', $event); state.activeSubjectProfileId.set($event)" aria-labelledby="subjectProfileLabel">
               @for (profile of subjectProfiles() | keyvalue; track profile.key) {
               <mat-option [value]="profile.key">{{ profile.value.label }}</mat-option>
@@ -279,7 +271,7 @@
         <!-- OPERATOR LABELS -->
         <div class="setup-field">
           <label class="field-label" id="operatorLabelLabel">Operator label</label>
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" class="form-field-full" subscriptSizing="dynamic">
             <input matInput [ngModel]="state.setup().operator_label" (ngModelChange)="updateSetup('operator_label', $event)" placeholder="Operator A" aria-labelledby="operatorLabelLabel">
           </mat-form-field>
         </div>
@@ -287,7 +279,7 @@
         <!-- STATION LABELS -->
         <div class="setup-field">
           <label class="field-label" id="stationLabelLabel">Research station</label>
-          <mat-form-field appearance="outline" class="form-field-full">
+          <mat-form-field appearance="outline" class="form-field-full" subscriptSizing="dynamic">
             <input matInput [ngModel]="state.setup().station_label" (ngModelChange)="updateSetup('station_label', $event)" placeholder="Lab · Station 3" aria-labelledby="stationLabelLabel">
           </mat-form-field>
         </div>
@@ -333,11 +325,11 @@
           [attr.aria-busy]="isStartingSession()"
           [attr.aria-describedby]="isStartingSession() ? 'sessionStartBusyStatus' : null">
           @if (isStartingSession()) {
-            <mat-spinner diameter="20" style="margin-right: 8px;"></mat-spinner>
+            <mat-spinner diameter="20" class="start-btn-spinner"></mat-spinner>
             Starting...
           } @else {
             <ng-container>
-              <mat-icon>play_arrow</mat-icon>
+              <mat-icon aria-hidden="true">play_arrow</mat-icon>
               Start telemetry session
             </ng-container>
           }
@@ -407,10 +399,8 @@
     role="region"
     aria-labelledby="releaseCompatibilityTitle">
     <mat-card-header>
-      <div>
-        <mat-card-title id="releaseCompatibilityTitle">Release compatibility</mat-card-title>
-        <mat-card-subtitle>Dashboard, trainer, firmware, serial, and schema handshake.</mat-card-subtitle>
-      </div>
+      <mat-card-title id="releaseCompatibilityTitle">Release compatibility</mat-card-title>
+      <mat-card-subtitle>Dashboard, trainer, firmware, serial, and schema handshake.</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
       <div class="release-compatibility-summary" role="status" aria-live="polite" aria-atomic="true">
@@ -439,16 +429,16 @@
 
   <!-- QUICKCHECK / PREFLIGHT CHECKLIST CARDS -->
   <mat-card class="preflight-card-stack">
-    <mat-card-header class="preflight-header-row">
-      <div>
+    <div class="preflight-header-row">
+      <div class="card-header-copy">
         <mat-card-title>Hardware preflight</mat-card-title>
         <mat-card-subtitle>Serial, BLE, schema, storage and clock checks.</mat-card-subtitle>
       </div>
       <button mat-flat-button color="primary" (click)="runPreflight()" [disabled]="isPreflightRunningSignal()" class="mat-tonal-button preflight-rerun-btn">
-        <mat-icon>{{ isPreflightRunningSignal() ? 'sync' : 'fact_check' }}</mat-icon>
+        <mat-icon aria-hidden="true">{{ isPreflightRunningSignal() ? 'sync' : 'fact_check' }}</mat-icon>
         {{ isPreflightRunningSignal() ? 'Checking...' : 'Re-run all' }}
       </button>
-    </mat-card-header>
+    </div>
 
     <mat-card-content class="preflight-card-grid">
       <div class="preflight-progress-row" [class.active]="isPreflightRunningSignal()" role="status" aria-live="polite">
@@ -465,7 +455,7 @@
       @for (check of preflightChecksSignal(); track check.id) {
       <div class="preflight-row" [class.pf-good]="checkPasses(check)" [class.pf-warn]="!checkPasses(check) && !isCheckStartBlocking(check)" [class.pf-bad]="isCheckStartBlocking(check)">
         <div class="pf-info">
-          <mat-icon class="pf-status-icon">
+          <mat-icon class="pf-status-icon" aria-hidden="true">
             {{ preflightStatusIcon(check) }}
           </mat-icon>
           <div class="pf-text">
@@ -474,7 +464,7 @@
           </div>
         </div>
         <button mat-icon-button (click)="runSingleCheck(check.id)" title="Run check singly" [attr.aria-label]="'home.rerunCheck' | translate:i18n.locale():i18n.revision():{ label: check.label }">
-          <mat-icon>refresh</mat-icon>
+          <mat-icon aria-hidden="true">refresh</mat-icon>
         </button>
       </div>
       } @empty {
@@ -493,9 +483,9 @@
 
   <!-- PAST RUNS REVIEW ARCHIVE -->
   <mat-card class="sessions-history-card">
-    <mat-card-header class="sessions-header-row">
-      <div>
-        <mat-card-title>Telemetry Session History Log</mat-card-title>
+    <div class="sessions-header-row">
+      <div class="card-header-copy">
+        <mat-card-title>Telemetry session history</mat-card-title>
         <mat-card-subtitle>Review quality verdict outcomes, sensor profiles, and historical charts.</mat-card-subtitle>
       </div>
       <div class="sessions-filter-chips">
@@ -505,7 +495,7 @@
         <button mat-flat-button type="button" class="mat-tonal-button filter-chip" [class.active]="sessionFilter() === 'fail'" (click)="setSessionFilter('fail')">Unready</button>
         <button mat-flat-button type="button" class="mat-tonal-button filter-chip" [class.active]="sessionFilter() === 'tagged'" (click)="setSessionFilter('tagged')">Tagged</button>
       </div>
-    </mat-card-header>
+    </div>
 
     <mat-card-content class="sessions-log-table">
       @if (sessionsLoading()) {

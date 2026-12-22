@@ -112,6 +112,7 @@
   <div class="live-mode-toolbar" role="region" aria-label="Live telemetry mode controls">
     <mat-button-toggle-group
       class="live-mode-segment"
+      [hideSingleSelectionIndicator]="true"
       [value]="state.zenMode() ? 'simple' : 'advanced'"
       (change)="setLiveMode($event.value)"
       aria-label="Live telemetry detail level">

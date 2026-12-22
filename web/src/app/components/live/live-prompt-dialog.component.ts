@@ -20,7 +20,7 @@ export interface LivePromptDialogData {
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
-      <mat-form-field appearance="outline" style="width: 100%; margin-top: 8px;">
+      <mat-form-field appearance="outline" class="prompt-field">
         <mat-label>{{ data.label }}</mat-label>
         <input matInput
                [(ngModel)]="value"
@@ -38,6 +38,12 @@ export interface LivePromptDialogData {
       </button>
     </mat-dialog-actions>
   `,
+  styles: [`
+    .prompt-field {
+      width: 100%;
+      margin-top: 8px;
+    }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LivePromptDialogComponent {

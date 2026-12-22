@@ -414,6 +414,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       this.state.spark();
       this.state.kpiThresholds();
       this.state.theme();
+      this.state.palette();
       this.state.zenMode();
       this.baMetric();
       this.baHrPairs();
@@ -656,6 +657,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
         confirmLabel: 'Load Overlay',
         allowEmpty: true
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (choice === null || choice === undefined) return;
@@ -744,6 +746,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
         confirmLabel: 'Save Annotation',
         allowEmpty: false
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (!label || !label.trim()) return;
@@ -830,6 +833,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
         message: 'Stop telemetry capture and compile the recorded report.',
         confirmLabel: 'Stop session'
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (confirmed) {
@@ -883,6 +887,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.dialog.open(KpiZoomDialogComponent, {
       data: { metric: metricKey, title, unit, color },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     });
   }
@@ -960,6 +965,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
         title: 'Delete All Snapshots',
         message: 'Delete all captured snapshot frames? You can undo this action from the Undo command.'
       },
+      panelClass: 'm3-dialog-panel',
       restoreFocus: true
     }).afterClosed());
     if (confirmed) {
@@ -1318,14 +1324,14 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     LEAVING: 'logout'
   };
   private static readonly VERDICT_LABELS: Record<string, string> = {
-    ready: 'Readiness: READY',
-    conditional: 'Readiness: CONDITIONAL',
-    deferred: 'Readiness: DEFERRED',
-    degraded_signal: 'Readiness: DEGRADED SIGNAL',
-    not_ready: 'Readiness: NOT READY',
-    firmware_rejected: 'Readiness: FIRMWARE REJECTED',
-    schema_warning: 'Readiness: SCHEMA WARNING',
-    provenance_warning: 'Readiness: PROVENANCE WARNING'
+    ready: 'Readiness: Ready',
+    conditional: 'Readiness: Conditional',
+    deferred: 'Readiness: Deferred',
+    degraded_signal: 'Readiness: Degraded signal',
+    not_ready: 'Readiness: Not ready',
+    firmware_rejected: 'Readiness: Firmware rejected',
+    schema_warning: 'Readiness: Schema warning',
+    provenance_warning: 'Readiness: Provenance warning'
   };
 
   // Per-session hold/SQI cache resets are handled inside the constructor session effect.
@@ -1594,7 +1600,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const radius = Math.min(width / 2 - 14, height - 24);
     if (radius <= 0) return;
 
-    const gridColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#cbd5e1');
+    const gridColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#d3dfec');
     const targetColor = this.canvasToken(canvas, '--rv-rr', this.canvasToken(canvas, '--md-sys-color-primary', '#0e7c72'));
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
@@ -1656,18 +1662,20 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     const innerH = h - pad * 2;
     if (innerW <= 0 || innerH <= 0) return;
 
-    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#e2e8f0');
-    const textColor = this.canvasToken(canvas, '--md-sys-color-on-surface-variant', '#64748b');
+    const isHc = document.documentElement.dataset['theme'] === 'hc';
+    const uiFont = this.canvasToken(canvas, '--rvt-ui-font', 'system-ui, sans-serif');
+    const outlineColor = this.canvasToken(canvas, '--md-sys-color-outline-variant', '#d3dfec');
+    const textColor = this.canvasToken(canvas, '--md-sys-color-on-surface-variant', '#4d5e74');
     const errorColor = this.canvasToken(canvas, '--md-sys-color-error', '#ba1a1a');
-    const warnColor = this.canvasToken(canvas, '--md-sys-color-tertiary', '#b45309');
-    const okColor = this.canvasToken(canvas, '--md-sys-color-primary', '#166534');
+    const warnColor = this.canvasToken(canvas, '--rv-warn', this.canvasToken(canvas, '--md-sys-color-warning', '#8a5a00'));
+    const okColor = this.canvasToken(canvas, '--md-sys-color-success', this.canvasToken(canvas, '--rv-ok', '#256d3b'));
     const surfaceColor = this.canvasToken(canvas, '--md-sys-color-surface', '#ffffff');
 
     const rawPairs = this.baMetric() === 'hr' ? this.baHrPairs() : this.baRrPairs();
     const pairs = rawPairs.filter(p => Number.isFinite(p.mean) && Number.isFinite(p.diff));
     if (pairs.length === 0) {
       ctx.fillStyle = textColor;
-      ctx.font = '13px sans-serif';
+      ctx.font = `13px ${uiFont}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('Reference oximeter data required for Bland-Altman analysis.', w / 2, h / 2);
@@ -1692,7 +1700,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = textColor;
-    ctx.font = '10px sans-serif';
+    ctx.font = `10px ${uiFont}`;
 
     const yZero = pad + innerH - ((0 - minY) / rangeY) * innerH;
     ctx.save();
@@ -1712,7 +1720,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
 
       ctx.save();
       ctx.strokeStyle = errorColor;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = isHc ? 1 : 0.9;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 3]);
       ctx.beginPath();
@@ -1726,9 +1734,9 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       ctx.fillText(`Mean Bias: ${stats.meanDiff.toFixed(2)}`, pad + 4, yMean - 2);
 
       ctx.strokeStyle = warnColor;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = isHc ? 1 : 0.9;
       ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
+      ctx.setLineDash(isHc ? [2, 3] : [4, 4]);
       ctx.beginPath();
       ctx.moveTo(pad, yHi);
       ctx.lineTo(w - pad, yHi);
@@ -1749,18 +1757,39 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
       const cy = pad + innerH - ((p.diff - minY) / rangeY) * innerH;
 
       let color = textColor;
+      let shape: 'circle' | 'diamond' | 'triangle' = 'circle';
       if (Number.isFinite(p.pqi)) {
-        if (p.pqi > 0.3) color = okColor;
-        else if (p.pqi >= 0.15) color = warnColor;
-        else color = errorColor;
+        if (p.pqi > 0.3) {
+          color = okColor;
+          shape = 'circle';
+        } else if (p.pqi >= 0.15) {
+          color = warnColor;
+          shape = 'diamond';
+        } else {
+          color = errorColor;
+          shape = 'triangle';
+        }
       }
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+      if (shape === 'diamond') {
+        ctx.moveTo(cx, cy - 4.5);
+        ctx.lineTo(cx + 4.5, cy);
+        ctx.lineTo(cx, cy + 4.5);
+        ctx.lineTo(cx - 4.5, cy);
+        ctx.closePath();
+      } else if (shape === 'triangle') {
+        ctx.moveTo(cx, cy - 4.5);
+        ctx.lineTo(cx + 4.5, cy + 3.5);
+        ctx.lineTo(cx - 4.5, cy + 3.5);
+        ctx.closePath();
+      } else {
+        ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+      }
       ctx.fill();
-      ctx.strokeStyle = surfaceColor;
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = isHc ? '#000000' : surfaceColor;
+      ctx.lineWidth = isHc ? 1 : 0.75;
       ctx.stroke();
     });
   }

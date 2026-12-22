@@ -64,6 +64,7 @@
 .keyboard-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  justify-items: center;
   gap: 12px;
   width: 100%;
   max-width: 260px;
@@ -85,6 +86,10 @@
   padding: 0;
   min-width: unset;
   transition: background-color 150ms ease-out;
+}
+
+:host-context(html[data-theme='hc']) .keyboard-grid button {
+  border-color: #fff;
 }
 
 .keyboard-grid button:active {

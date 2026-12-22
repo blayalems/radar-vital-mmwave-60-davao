@@ -1,5 +1,5 @@
-/* Figtree — primary UI typeface for the Material 3 Expressive redesign.
-   Self-hosted variable font (weights 300–900) for offline PWA parity. */
+/* Inter / Figtree — primary UI typefaces for the clinical workspace.
+   Self-hosted variable fonts for offline PWA parity. */
 @font-face {
   font-family: "Figtree";
   font-style: normal;
@@ -64,7 +64,7 @@
 }
 
 :root {
-  --rvt-ui-font: "Figtree", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --rvt-ui-font: "Inter", "Figtree", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --rvt-mono-font: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 

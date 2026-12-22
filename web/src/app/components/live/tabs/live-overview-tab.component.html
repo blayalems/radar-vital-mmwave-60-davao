@@ -92,7 +92,7 @@
               <div class="target-plot-panel">
                 <div class="target-status-row">
                   <span class="spatial-section-label">Spatial view</span>
-                  <span class="status-pill" [class.live]="metricState('target_info_ok') === 'Yes'">
+                  <span class="target-status-pill" [class.live]="metricState('target_info_ok') === 'Yes'">
                     Target: {{ metricLabel('num_targets') }}
                   </span>
                 </div>
@@ -129,7 +129,7 @@
                 </div>
               </div>
               <div class="header-actions">
-                <mat-button-toggle-group [value]="baMetric()" (change)="baMetric.set($event.value); requestCanvasDraw()" aria-label="Bland-Altman Metric Selection">
+                <mat-button-toggle-group [hideSingleSelectionIndicator]="true" [value]="baMetric()" (change)="baMetric.set($event.value); requestCanvasDraw()" aria-label="Bland-Altman Metric Selection">
                   <mat-button-toggle value="hr">HR</mat-button-toggle>
                   <mat-button-toggle value="rr">RR</mat-button-toggle>
                 </mat-button-toggle-group>

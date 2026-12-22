@@ -43,7 +43,7 @@
       <app-pin-keyboard
         #pinKeyboard
         [operator]="selectedOperator()"
-        [showCancel]="true"
+        [showCancel]="false"
         [error]="auth.loginError()"
         [loading]="auth.loading()"
         [lockoutSeconds]="auth.lockoutForOperator(selectedOperator()?.operator_id)"
@@ -56,17 +56,17 @@
     @if (addingProfile()) {
     <div class="add-profile-form">
       <p class="intro">Create a profile for another authorized operator.</p>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Display name</mat-label>
         <input matInput [value]="displayName" (input)="updateDisplayName($event)" minlength="3" [attr.maxlength]="displayNameMaxLength" autocomplete="off">
         <mat-hint>3–64 characters</mat-hint>
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Initials</mat-label>
-        <input matInput [value]="initials" (input)="updateInitials($event)" minlength="2" [attr.maxlength]="initialsMaxLength" autocomplete="off" style="text-transform: uppercase;">
+        <input matInput class="uppercase-input" [value]="initials" (input)="updateInitials($event)" minlength="2" [attr.maxlength]="initialsMaxLength" autocomplete="off">
         <mat-hint>2–5 letters</mat-hint>
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>6-digit PIN</mat-label>
         <input matInput [value]="pin" (input)="updatePin($event)" [attr.maxlength]="pinMaxLength" type="password" inputmode="numeric" autocomplete="new-password">
       </mat-form-field>

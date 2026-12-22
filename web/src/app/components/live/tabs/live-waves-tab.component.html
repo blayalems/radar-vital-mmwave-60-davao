@@ -28,7 +28,7 @@
             <rvt-chart-data-table mode="waves" [series]="context().state.lastPayload()?.series" [limit]="120" label="Breathing Waveform Samples" />
           </div>
         } @else {
-          <div class="canvas-plot-container bg-pink-tint">
+          <div class="canvas-plot-container rr-wave-surface">
             <wave-canvas #breathCanvas
               [data]="context().breathSeries()"
               color="var(--rv-rr, #0e7c72)"
@@ -74,7 +74,7 @@
             <rvt-chart-data-table mode="waves" [series]="context().state.lastPayload()?.series" [limit]="120" label="Heartbeat Waveform Samples" />
           </div>
         } @else {
-          <div class="canvas-plot-container bg-teal-tint">
+          <div class="canvas-plot-container hr-wave-surface">
             <wave-canvas #heartCanvas
               [data]="context().heartSeries()"
               color="var(--rv-hr, #b62e63)"

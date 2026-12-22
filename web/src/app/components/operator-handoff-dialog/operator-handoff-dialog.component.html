@@ -3,7 +3,7 @@
   <section class="handoff-hero">
     <div class="handoff-context-copy">
       <p class="handoff-context-label">Active context</p>
-      <h3>{{ state.currentSessionId() || 'No active session id' }}</h3>
+      <h3 class="handoff-session-id">{{ state.currentSessionId() || 'No active session id' }}</h3>
       <p>{{ state.setup().subject_label || 'Unlabelled subject' }} · {{ state.setup().station_label || 'Station not set' }}</p>
     </div>
     <div class="source-pill">

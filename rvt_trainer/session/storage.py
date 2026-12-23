@@ -4,23 +4,21 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 import re
+import threading
 import time
+from datetime import datetime, timezone
 from html import escape as html_escape
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Tuple
-
-import numpy as np
-import pandas as pd
 
 from rvt_trainer.api.common import (
     atomic_write_json as save_json,
     nan_safe,
     read_json_if_exists as _read_json_if_exists,
 )
-from rvt_trainer.audit.truthfulness import _fmt_quick_metrics
-from rvt_trainer.audit.verdict import _build_ml_readiness_verdict
 from rvt_trainer.constants import (
     CHART_ANNOTATIONS_SCHEMA_VERSION,
     CONTROL_API_SCHEMA_VERSION,
@@ -43,10 +41,45 @@ from rvt_trainer.constants import (
     _to_num,
     _top_histogram_items,
 )
-from rvt_trainer.features import feature_schema_hash
-from rvt_trainer.modeling import _build_sweep_delta_rows
 from rvt_trainer.session.live_dashboard import _dashboard_html_path
 from rvt_trainer.transport.serial import _is_supported_radar_contract_length
+
+_SESSION_SUMMARY_CACHE_LOCK = threading.Lock()
+_SESSION_SUMMARY_CACHE: Dict[str, Tuple[Tuple, Dict[str, object]]] = {}
+_SUMMARY_WATCH_FILES = (
+    "session_manifest.json",
+    "analyse_summary.json",
+    "analysis/analyse_summary.json",
+    "analysis/analyse_status.json",
+    "ref_ble_summary.json",
+    "radar.csv",
+    "ref.csv",
+    "live_dashboard.json",
+    "dashboard.json",
+)
+
+
+def _session_cache_signature(root: Path) -> Tuple:
+    items = []
+    try:
+        st = root.stat()
+        items.append(("__dir__", st.st_mtime_ns, st.st_size))
+    except OSError:
+        return ()
+    for rel in _SUMMARY_WATCH_FILES:
+        p = root / rel
+        try:
+            st = p.stat()
+            items.append((rel, st.st_mtime_ns, st.st_size))
+        except OSError:
+            items.append((rel, -1, -1))
+    profiles = root.parent / "subject_profiles.json"
+    try:
+        pst = profiles.stat()
+        items.append(("__profiles__", pst.st_mtime_ns, pst.st_size))
+    except OSError:
+        items.append(("__profiles__", -1, -1))
+    return tuple(items)
 
 
 def _dashboard_analysis_payload(session_dir: str) -> Optional[Dict[str, object]]:
@@ -148,9 +181,13 @@ def _infer_session_timestamp(root: Path, manifest: Optional[Dict[str, object]]) 
     if explicit:
         parsed_ms = None
         try:
-            parsed = pd.to_datetime(explicit, utc=True, errors="coerce")
-            if not pd.isna(parsed):
-                parsed_ms = int(parsed.timestamp() * 1000)
+            text = str(explicit).strip()
+            if text.endswith("Z"):
+                text = text[:-1] + "+00:00"
+            dt = datetime.fromisoformat(text)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            parsed_ms = int(dt.timestamp() * 1000)
         except Exception:
             parsed_ms = None
         return str(explicit), parsed_ms, "manifest"
@@ -232,6 +269,8 @@ def _contract_diagnosis(analysis: Optional[Dict[str, object]], manifest: Optiona
     observed_len = _safe_int(fw.get("contract_length", EXPECTED_RADAR_LOG_COLUMN_COUNT), EXPECTED_RADAR_LOG_COLUMN_COUNT)
     sketch = _summary_value(fw.get("version"), manifest.get("sketch_version"))
     schema_hash = _summary_value(analysis.get("feature_schema_hash"), manifest.get("feature_schema_hash"))
+    from rvt_trainer.features import feature_schema_hash
+
     expected_schema_hash = feature_schema_hash()
     mismatches = []
     if not _is_supported_radar_contract_length(observed_len):
@@ -271,6 +310,25 @@ def _contract_diagnosis(analysis: Optional[Dict[str, object]], manifest: Optiona
 
 def _load_session_summary(session_dir: str) -> Dict[str, object]:
     root = Path(session_dir)
+    cache_key = str(root.resolve())
+    sig = _session_cache_signature(root)
+    if sig:
+        with _SESSION_SUMMARY_CACHE_LOCK:
+            cached = _SESSION_SUMMARY_CACHE.get(cache_key)
+            if cached is not None and cached[0] == sig:
+                return dict(cached[1])
+    result = _load_session_summary_uncached(root)
+    if sig:
+        with _SESSION_SUMMARY_CACHE_LOCK:
+            if len(_SESSION_SUMMARY_CACHE) > 256:
+                _SESSION_SUMMARY_CACHE.clear()
+            _SESSION_SUMMARY_CACHE[cache_key] = (sig, result)
+    return dict(result)
+
+
+def _load_session_summary_uncached(root: Path) -> Dict[str, object]:
+    from rvt_trainer.audit.verdict import _build_ml_readiness_verdict
+
     manifest = _read_json_if_exists(str(root / "session_manifest.json"))
     manifest = manifest if isinstance(manifest, dict) else None
     analysis_path = root / "analysis" / "analyse_summary.json"
@@ -495,7 +553,7 @@ def _compare_session_payload(root: str, session_id: str) -> Dict[str, object]:
     def best_key(item):
         verdict_rank = {"ready": 0, "conditional": 1, "not_ready": 2, None: 3}.get(item.get("verdict"), 3)
         rmse = _to_num(item.get("hr_rmse"), float("inf"))
-        return (verdict_rank, rmse if np.isfinite(rmse) else float("inf"), str(item.get("session_id")))
+        return (verdict_rank, rmse if math.isfinite(rmse) else float("inf"), str(item.get("session_id")))
 
     best_item = min(items, key=best_key) if items else None
     best = _load_session_summary(str(Path(root) / str(best_item["session_id"]))) if best_item else None
@@ -509,6 +567,8 @@ def _compare_session_payload(root: str, session_id: str) -> Dict[str, object]:
             row["aligned_features_path"] = _first_existing([str(d / "analysis" / "aligned_1hz_features.csv"), str(d / "analysis" / "aligned_1hz.csv"), str(d / "aligned_1hz_features.csv"), str(d / "aligned_1hz.csv")])
         compare_rows.append(row)
     try:
+        from rvt_trainer.modeling import _build_sweep_delta_rows
+
         delta_rows = _build_sweep_delta_rows(compare_rows, baseline_name=None, n_boot=300, seed=42) if len(compare_rows) > 1 else []
     except Exception as e:
         delta_rows = [{"bootstrap": {"available": False, "reason": str(e)}}]
@@ -646,6 +706,9 @@ def _latest_live_dashboard_payload(sessions_root: str) -> Optional[Dict[str, obj
 
 
 def _session_data_payload(sessions_root: str, session_id: str, points: int = 1000) -> Dict[str, object]:
+    import numpy as np
+    import pandas as pd
+
     root = _session_path(sessions_root, session_id)
     csv_path = root / "radar.csv"
     if not csv_path.exists():
@@ -850,8 +913,8 @@ def _print_and_save_session_report(session_dir: str, analyse_dir: str, radar_out
                              f"n={_safe_int(block.get('n'), 0)}")
         q = _to_num(analyse_summary.get("session_quality_score"), float("nan"))
         iq = _to_num(analyse_summary.get("internal_consistency_score"), float("nan"))
-        lines.append(f"session_quality_score: {q:.1f}" if np.isfinite(q) else "session_quality_score: nan")
-        lines.append(f"internal_consistency_score: {iq:.1f}" if np.isfinite(iq) else "internal_consistency_score: nan")
+        lines.append(f"session_quality_score: {q:.1f}" if math.isfinite(q) else "session_quality_score: nan")
+        lines.append(f"internal_consistency_score: {iq:.1f}" if math.isfinite(iq) else "internal_consistency_score: nan")
         if analyse_summary.get("review_required"):
             lines.append(f"review_flags: {','.join(analyse_summary.get('review_flags', []))}")
         fw_truth = analyse_summary.get("fw_truthfulness", {})
@@ -860,10 +923,10 @@ def _print_and_save_session_report(session_dir: str, analyse_dir: str, radar_out
                          f"module={fw_truth.get('module_version') or 'unknown'} | "
                          f"module_valid={bool(fw_truth.get('module_version_valid', False))}")
         pqi = _to_num(analyse_summary.get("pqi_lock_pct"), float("nan"))
-        lines.append(f"pqi_lock_pct: {pqi:.1f}" if np.isfinite(pqi) else "pqi_lock_pct: nan")
+        lines.append(f"pqi_lock_pct: {pqi:.1f}" if math.isfinite(pqi) else "pqi_lock_pct: nan")
         cov_locked = _to_num(analyse_summary.get("coverage_locked"), float("nan"))
         cov_settling = _to_num(analyse_summary.get("coverage_settling"), float("nan"))
-        if np.isfinite(cov_locked) or np.isfinite(cov_settling):
+        if math.isfinite(cov_locked) or math.isfinite(cov_settling):
             lines.append(f"coverage_split: locked={cov_locked:.1f}% | settling={cov_settling:.1f}%")
         raw_hr_bias_est = analyse_summary.get("raw_hr_bias_estimate", {}) if isinstance(analyse_summary.get("raw_hr_bias_estimate"), dict) else {}
         raw_hr_uncorr_bias_est = analyse_summary.get("raw_hr_uncorrected_bias_estimate", {}) if isinstance(analyse_summary.get("raw_hr_uncorrected_bias_estimate"), dict) else {}
@@ -873,16 +936,16 @@ def _print_and_save_session_report(session_dir: str, analyse_dir: str, radar_out
             raw_hr_bias_n = int(float(raw_hr_bias_est.get("n", 0) or 0)) if raw_hr_bias_est else 0
         except Exception:
             raw_hr_bias_n = 0
-        if np.isfinite(raw_hr_bias):
+        if math.isfinite(raw_hr_bias):
             lines.append(f"raw_hr_bias_estimate: {raw_hr_bias:+.2f} BPM (n={raw_hr_bias_n})")
         raw_hr_uncorr_bias = _to_num(raw_hr_uncorr_bias_est.get("bias_bpm"), float("nan"))
         raw_hr_corr_bias = _to_num(raw_hr_corr_bias_est.get("bias_bpm"), float("nan"))
-        if np.isfinite(raw_hr_uncorr_bias):
+        if math.isfinite(raw_hr_uncorr_bias):
             lines.append(f"raw_hr_uncorrected_bias_estimate: {raw_hr_uncorr_bias:+.2f} BPM (n={_safe_int(raw_hr_uncorr_bias_est.get('n'), 0)})")
-        if np.isfinite(raw_hr_corr_bias):
+        if math.isfinite(raw_hr_corr_bias):
             lines.append(f"raw_hr_corrected_bias_estimate: {raw_hr_corr_bias:+.2f} BPM (n={_safe_int(raw_hr_corr_bias_est.get('n'), 0)})")
-            improvement = raw_hr_bias - raw_hr_corr_bias if np.isfinite(raw_hr_bias) else float("nan")
-            if np.isfinite(improvement):
+            improvement = raw_hr_bias - raw_hr_corr_bias if math.isfinite(raw_hr_bias) else float("nan")
+            if math.isfinite(improvement):
                 lines.append(f"raw_hr_correction_delta: {improvement:+.2f} BPM bias improvement")
         buckets = raw_hr_bias_est.get("rate_buckets", [])
         if isinstance(buckets, list) and buckets:
@@ -892,7 +955,7 @@ def _print_and_save_session_report(session_dir: str, analyse_dir: str, radar_out
                     continue
                 n_b = _safe_int(b.get("n"), 0)
                 bias_b = _to_num(b.get("bias_bpm"), float("nan"))
-                if n_b > 0 and np.isfinite(bias_b):
+                if n_b > 0 and math.isfinite(bias_b):
                     parts.append(f"{b.get('bucket')}={bias_b:+.1f}({n_b})")
             if parts:
                 lines.append("raw_hr_bias_buckets: " + " | ".join(parts))
@@ -910,8 +973,10 @@ def _print_and_save_session_report(session_dir: str, analyse_dir: str, radar_out
             sumfreq_n = int(float(sumfreq_est.get("n", 0) or 0)) if sumfreq_est else 0
         except Exception:
             sumfreq_n = 0
-        if np.isfinite(sumfreq_mae):
+        if math.isfinite(sumfreq_mae):
             lines.append(f"raw_hr_sumfreq_mae: {sumfreq_mae:.2f} BPM (n={sumfreq_n})")
+        from rvt_trainer.audit.truthfulness import _fmt_quick_metrics
+
         lines.extend(_fmt_quick_metrics("HR", analyse_summary.get("hr_baseline")))
         lines.extend(_fmt_quick_metrics("RR", analyse_summary.get("rr_baseline")))
         dt = analyse_summary.get("alignment_dt_s", {})

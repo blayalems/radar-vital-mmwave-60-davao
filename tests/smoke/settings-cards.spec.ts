@@ -40,6 +40,7 @@ async function seedUnlockedOperator(page: Page): Promise<void> {
 
 async function gotoUnlocked(page: Page, path: string): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('app-layout')).toBeVisible({ timeout: 8000 });
   await expect(page.locator('.idle-lock-overlay')).toHaveCount(0, { timeout: 8000 });
 }
 

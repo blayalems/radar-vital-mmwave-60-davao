@@ -113,11 +113,28 @@ def _runtime_refs(params: Dict[str, Any], runtime: Any) -> tuple[str, str, str]:
 
 
 def _check_python_env(check_id: str, start: float, params: Dict[str, Any], runtime: Any) -> Dict[str, object]:
+    import importlib.metadata
+    import importlib.util
+
+    dist_names = {
+        "serial": "pyserial",
+        "bleak": "bleak",
+        "pandas": "pandas",
+        "numpy": "numpy",
+        "sklearn": "scikit-learn",
+        "matplotlib": "matplotlib",
+    }
     parts = []
     for name in ("serial", "bleak", "pandas", "numpy", "sklearn", "matplotlib"):
         try:
-            mod = __import__(name)
-            parts.append(f"{name}={getattr(mod, '__version__', 'available')}")
+            spec = importlib.util.find_spec(name)
+            if spec is None:
+                raise ModuleNotFoundError(f"No module named '{name}'")
+            try:
+                version = importlib.metadata.version(dist_names[name])
+            except importlib.metadata.PackageNotFoundError:
+                version = "available"
+            parts.append(f"{name}={version}")
         except Exception as e:
             return runtime.preflight_result(
                 check_id,

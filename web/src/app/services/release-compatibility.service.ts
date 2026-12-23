@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { ControlStatus } from '../models/rvt.models';
 import { ApiService } from './api.service';
+import { StateService } from './state.service';
 import { PRODUCT_VERSION } from './app-meta';
 import {
   clientReleaseHandshake,
@@ -268,6 +269,7 @@ export function evaluateReleaseCompatibility(
 @Injectable({ providedIn: 'root' })
 export class ReleaseCompatibilityService {
   private readonly api = inject(ApiService);
+  private readonly state = inject(StateService, { optional: true });
   private readonly current = signal<ReleaseCompatibilitySummary>(CHECKING);
 
   readonly summary = this.current.asReadonly();
@@ -278,13 +280,18 @@ export class ReleaseCompatibilityService {
 
   async refresh(statusHint?: ControlStatus | null): Promise<ReleaseCompatibilitySummary> {
     this.current.set(CHECKING);
+    const cachedStatus = statusHint ?? (
+      this.state?.ctlStatus()?.ok === true && !this.state?.ctlStatus()?.reason
+        ? this.state.ctlStatus()
+        : null
+    );
     const [statusResult, versionResult] = await Promise.allSettled([
-      statusHint
-        ? Promise.resolve(statusHint)
+      cachedStatus
+        ? Promise.resolve(cachedStatus)
         : this.api.request<ControlStatus>('/api/status', undefined, false, 5000),
       this.api.request<ReleaseVersionPayload>('/api/version', undefined, false, 5000)
     ]);
-    const status = statusResult.status === 'fulfilled' ? statusResult.value : statusHint;
+    const status = statusResult.status === 'fulfilled' ? statusResult.value : cachedStatus;
     const version = versionResult.status === 'fulfilled' ? versionResult.value : null;
     const evaluated = evaluateReleaseCompatibility(status, version);
     this.current.set(evaluated);

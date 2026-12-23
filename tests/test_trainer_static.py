@@ -88,6 +88,45 @@ def test_content_type_falls_back_to_mimetypes_or_octet_stream():
     assert content_type_for_asset(Path("z.weird")) == "application/octet-stream"
 
 
+def test_static_asset_burst_does_not_hit_api_rate_limit(tmp_path: Path):
+    import http.client
+
+    from rvt_trainer.api import server as srv
+
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    with srv._RATE_LIMIT_LOCK:
+        srv._RATE_LIMIT.clear()
+        srv._STATIC_RATE_LIMIT.clear()
+
+    server = srv._ControlServer("127.0.0.1", 0, str(sessions), bind_mode="local", mock=True)
+    server.start()
+    conn = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=5)
+    try:
+        static_statuses = []
+        for _ in range(45):
+            conn.request("GET", "/icons/icon-192.png")
+            resp = conn.getresponse()
+            resp.read()
+            static_statuses.append(resp.status)
+        assert all(code == 200 for code in static_statuses), static_statuses
+
+        # API routes still enforce the 30-request burst limit (use monotonic freeze for determinism).
+        with srv._RATE_LIMIT_LOCK:
+            srv._RATE_LIMIT.clear()
+            srv._RATE_LIMIT["127.0.0.1"] = (0.0, srv.time.monotonic() + 60.0)
+        conn.request("GET", "/api/health")
+        api_resp = conn.getresponse()
+        api_resp.read()
+        assert api_resp.status == 429
+    finally:
+        conn.close()
+        server.stop()
+        with srv._RATE_LIMIT_LOCK:
+            srv._RATE_LIMIT.clear()
+            srv._STATIC_RATE_LIMIT.clear()
+
+
 if __name__ == "__main__":
     import pytest
 

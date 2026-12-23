@@ -50,8 +50,8 @@ test.describe('Connect Wizard first-run onboarding', () => {
         body: JSON.stringify({
           ok: true,
           mode: 'sandbox',
-          trainer_version: '16.10.1',
-          dashboard_version: '16.10.1',
+          trainer_version: '16.10.2',
+          dashboard_version: '16.10.2',
           active_session: null,
           preview_session: {
             session_id: 'mock',

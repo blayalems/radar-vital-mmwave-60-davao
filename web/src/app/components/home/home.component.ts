@@ -27,6 +27,7 @@ import { InstallPromptService } from '../../services/install-prompt.service';
 import { ServerLifecycleService } from '../../services/server-lifecycle.service';
 import { I18nService } from '../../services/i18n.service';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 import {
   ReleaseCompatibilityService
 } from '../../services/release-compatibility.service';
@@ -177,6 +178,7 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly auth = inject(AuthService, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
   private readonly preflightRequests = inject(PreflightRequestCoordinator);
 
   @ViewChild('radarCanvas', { static: false }) radarCanvas!: ElementRef<HTMLCanvasElement>;
@@ -976,11 +978,12 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    const styles = getComputedStyle(document.documentElement);
-    const emptyStroke = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
-    const hrStroke = styles.getPropertyValue('--rv-hr').trim()
-      || styles.getPropertyValue('--rv-brand').trim()
-      || '#b62e63';
+    const readToken = (token: string, fallback: string): string =>
+      this.themeTokens
+        ? this.themeTokens.getToken(token, fallback)
+        : (getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback);
+    const emptyStroke = readToken('--md-sys-color-outline-variant', '#d3dfec');
+    const hrStroke = readToken('--rv-hr', '') || readToken('--rv-brand', '#b62e63');
 
     if (points.length < 2) {
       // Draw a light dashed line signifying empty/no-data state truthfully
@@ -1238,24 +1241,20 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Theme-aware clinical palette read at draw time so light/dark/night/hc
     // and palette switches all render legibly without stark hardcoded black.
-    const rootStyles = getComputedStyle(document.documentElement);
+    const readToken = (token: string, fallback: string): string =>
+      this.themeTokens
+        ? this.themeTokens.getToken(token, fallback)
+        : (getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback);
     const isHc = document.documentElement.getAttribute('data-theme') === 'hc';
-    const canvasBg = rootStyles.getPropertyValue('--md-sys-color-surface-container-low').trim()
-      || (isHc ? '#000000' : '#f4f8fd');
-    const outline = rootStyles.getPropertyValue('--md-sys-color-outline-variant').trim()
-      || (isHc ? '#ffffff' : '#d3dfec');
-    const signal = rootStyles.getPropertyValue('--rv-signal').trim()
-      || rootStyles.getPropertyValue('--md-sys-color-tertiary').trim()
-      || (isHc ? '#ffffff' : '#00697d');
-    const hrColor = rootStyles.getPropertyValue('--rv-hr').trim() || (isHc ? '#ffffff' : '#b62e63');
-    const rrColor = rootStyles.getPropertyValue('--rv-rr').trim() || (isHc ? '#ffffff' : '#0e7c72');
-    const mutedText = rootStyles.getPropertyValue('--rv-muted').trim()
-      || rootStyles.getPropertyValue('--md-sys-color-on-surface-variant').trim()
-      || (isHc ? '#ffffff' : '#4d5e74');
-    const onSurface = rootStyles.getPropertyValue('--md-sys-color-on-surface').trim()
-      || (isHc ? '#ffffff' : '#16212e');
-    const monoFont = rootStyles.getPropertyValue('--rvt-mono-font').trim() || 'monospace';
-    const uiFont = rootStyles.getPropertyValue('--rvt-ui-font').trim() || 'sans-serif';
+    const canvasBg = readToken('--md-sys-color-surface-container-low', isHc ? '#000000' : '#f4f8fd');
+    const outline = readToken('--md-sys-color-outline-variant', isHc ? '#ffffff' : '#d3dfec');
+    const signal = readToken('--rv-signal', '') || readToken('--md-sys-color-tertiary', isHc ? '#ffffff' : '#00697d');
+    const hrColor = readToken('--rv-hr', isHc ? '#ffffff' : '#b62e63');
+    const rrColor = readToken('--rv-rr', isHc ? '#ffffff' : '#0e7c72');
+    const mutedText = readToken('--rv-muted', '') || readToken('--md-sys-color-on-surface-variant', isHc ? '#ffffff' : '#4d5e74');
+    const onSurface = readToken('--md-sys-color-on-surface', isHc ? '#ffffff' : '#16212e');
+    const monoFont = readToken('--rvt-mono-font', 'monospace');
+    const uiFont = readToken('--rvt-ui-font', 'sans-serif');
 
     const outlineRgb = this.parseColorToRgb(outline, { r: 211, g: 223, b: 236 });
     const signalRgb = this.parseColorToRgb(signal, { r: 0, g: 105, b: 125 });
@@ -1388,15 +1387,16 @@ export class HomeComponent implements OnInit, OnDestroy, AfterViewInit {
     const hrs = spark.hr;
     const rrs = spark.rr;
 
-    const styles = getComputedStyle(document.documentElement);
+    const readToken = (token: string, fallback: string): string =>
+      this.themeTokens
+        ? this.themeTokens.getToken(token, fallback)
+        : (getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback);
     const isHc = document.documentElement.getAttribute('data-theme') === 'hc';
-    const hrColor = styles.getPropertyValue('--rv-hr').trim() || (isHc ? '#ffffff' : '#b62e63');
-    const rrColor = styles.getPropertyValue('--rv-rr').trim() || (isHc ? '#ffffff' : '#0e7c72');
-    const outlineColor = styles.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
-    const mutedText = styles.getPropertyValue('--rv-muted').trim()
-      || styles.getPropertyValue('--md-sys-color-on-surface-variant').trim()
-      || '#4d5e74';
-    const uiFont = styles.getPropertyValue('--rvt-ui-font').trim() || 'Inter, sans-serif';
+    const hrColor = readToken('--rv-hr', isHc ? '#ffffff' : '#b62e63');
+    const rrColor = readToken('--rv-rr', isHc ? '#ffffff' : '#0e7c72');
+    const outlineColor = readToken('--md-sys-color-outline-variant', '#d3dfec');
+    const mutedText = readToken('--rv-muted', '') || readToken('--md-sys-color-on-surface-variant', '#4d5e74');
+    const uiFont = readToken('--rvt-ui-font', 'Inter, sans-serif');
 
     const hrRGB = this.parseColorToRgb(hrColor, { r: 182, g: 46, b: 99 });
     const rrRGB = this.parseColorToRgb(rrColor, { r: 14, g: 124, b: 114 });

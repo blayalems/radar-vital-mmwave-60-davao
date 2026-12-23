@@ -47,6 +47,7 @@ import {
 } from '../../models/rvt.models';
 import { ApiService } from '../../services/api.service';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 import { StateService } from '../../services/state.service';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { ReportRequestCoordinator } from './report-request-coordinator.service';
@@ -91,6 +92,7 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly renderScheduler = inject(ChartRenderSchedulerService, { optional: true });
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
 
   private resizeObserver: ResizeObserver | null = null;
   private readonly observedTrendCanvases = new Set<HTMLCanvasElement>();
@@ -1482,11 +1484,15 @@ export class ReportComponent implements OnInit, AfterViewInit, OnDestroy {
     const hrCompare = valuesFrom(compare, ['reported_hr', 'hr']);
     const rrCompare = valuesFrom(compare, ['reported_rr', 'rr']);
 
-    const rootStyles = typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-    const onSurfaceVariant = rootStyles?.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#64748b';
-    const outlineColor = rootStyles?.getPropertyValue('--md-sys-color-outline-variant').trim() || '#f1f5f9';
-    const hrColor = rootStyles?.getPropertyValue('--rv-hr').trim() || '#b62e63';
-    const rrColor = rootStyles?.getPropertyValue('--rv-rr').trim() || '#0e7c72';
+    const readToken = (token: string, fallback: string): string => {
+      if (this.themeTokens) return this.themeTokens.getToken(token, fallback);
+      if (typeof getComputedStyle === 'undefined') return fallback;
+      return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
+    };
+    const onSurfaceVariant = readToken('--md-sys-color-on-surface-variant', '#64748b');
+    const outlineColor = readToken('--md-sys-color-outline-variant', '#f1f5f9');
+    const hrColor = readToken('--rv-hr', '#b62e63');
+    const rrColor = readToken('--rv-rr', '#0e7c72');
 
     const plotReportTrend = (
       canvasRef: ElementRef<HTMLCanvasElement>,

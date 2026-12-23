@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import base64
+import gzip
+import hashlib
 import json
 import mimetypes
 import os
 import re
 import secrets
 import shutil
-import ssl
 import sys
 import tempfile
 import threading
 import time
-import urllib.request
 from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -60,12 +60,6 @@ from rvt_trainer.assets.static import (
     content_type_for_asset as _content_type_for_asset,
     safe_asset_path as _safe_asset_path,
 )
-from rvt_trainer.audit.runner import (
-    SESSION_START_PREFLIGHT_IDS,
-    _session_start_blocking_failures,
-    run_preflight_all as _run_preflight_all,
-    run_preflight_check as _run_preflight_check,
-)
 from rvt_trainer.constants import (
     CHART_ANNOTATIONS_SCHEMA_VERSION,
     CONTROL_API_SCHEMA_VERSION,
@@ -104,13 +98,6 @@ from rvt_trainer.constants import (
     _schema_wrap,
     _yellow,
     warn,
-)
-from rvt_trainer.session.analysis_jobs import (
-    _STUDY_ANALYSIS_LOCK,
-    _STUDY_ANALYSIS_PROCS,
-    _analysis_job_status,
-    _rerun_session_analysis,
-    _start_study_analysis_job,
 )
 from rvt_trainer.session.collection_authorization import (
     CollectionAuthorizationError,
@@ -168,24 +155,87 @@ from rvt_trainer.session.study_evidence import (
     schedule_for_participant as _schedule_for_participant,
 )
 from rvt_trainer.session.study_objectives import study_objectives_payload as _study_objectives_payload
-from rvt_trainer.statistics import (
-    format_condition_summary_csv as _format_condition_summary_csv,
-    format_ieee_latex_table as _format_ieee_latex_table,
-)
 from rvt_trainer.session.supervisor import (
     SessionStartPreflightError,
     SessionSupervisor as _SessionSupervisor,
     _lock_path,
 )
-from rvt_trainer.transport.ble import scan_ble_devices_payload as _scan_ble_devices_payload
-from rvt_trainer.transport.serial import (
-    _serial_ports_payload,
-    auto_detect_radar_port as _auto_detect_radar_port,
-)
 
 _manifest_cache = {"data": None, "ts": 0}
 _manifest_cache_lock = threading.Lock()
+_STATIC_FILE_CACHE: Dict[str, Tuple[int, int, bytes, Optional[bytes], str]] = {}
+_STATIC_FILE_CACHE_LOCK = threading.Lock()
+_STATIC_FILE_CACHE_MAX = 64
+_COMPRESSIBLE_CONTENT_TYPES = (
+    "text/",
+    "application/json",
+    "application/javascript",
+    "application/manifest+json",
+    "application/x-tex",
+    "image/svg+xml",
+)
+_HASHED_ASSET_RE = re.compile(r"-[A-Z0-9]{8}\.(?:js|css)$")
+
+
+def _is_compressible_type(content_type: str) -> bool:
+    base = content_type.split(";", 1)[0].strip().lower()
+    return any(base.startswith(prefix) for prefix in _COMPRESSIBLE_CONTENT_TYPES)
+
+
+def _preload_static_file(target: Path) -> Tuple[bytes, Optional[bytes], str]:
+    resolved = str(target.resolve())
+    st = target.stat()
+    mtime_ns = st.st_mtime_ns
+    size = st.st_size
+    with _STATIC_FILE_CACHE_LOCK:
+        cached = _STATIC_FILE_CACHE.get(resolved)
+        if cached is not None and cached[0] == mtime_ns and cached[1] == size:
+            return cached[2], cached[3], cached[4]
+    raw = target.read_bytes()
+    etag = f'"{hashlib.blake2b(raw, digest_size=12).hexdigest()}"'
+    ctype = _content_type_for_asset(target)
+    gz: Optional[bytes] = None
+    if len(raw) >= 1024 and _is_compressible_type(ctype):
+        compressed = gzip.compress(raw, compresslevel=1)
+        if len(compressed) < len(raw):
+            gz = compressed
+    with _STATIC_FILE_CACHE_LOCK:
+        if len(_STATIC_FILE_CACHE) >= _STATIC_FILE_CACHE_MAX:
+            _STATIC_FILE_CACHE.pop(next(iter(_STATIC_FILE_CACHE)), None)
+        _STATIC_FILE_CACHE[resolved] = (mtime_ns, size, raw, gz, etag)
+    return raw, gz, etag
+
+
+def _prewarm_dashboard_assets() -> None:
+    try:
+        www_root = (_REPO_ROOT / "www").resolve()
+        split_shell = www_root / "app.html"
+        targets: List[Path] = []
+        if split_shell.is_file():
+            targets.append(split_shell)
+            html_text = split_shell.read_text(encoding="utf-8", errors="ignore")
+            for m in re.finditer(r'(?:href|src)="([^"]+\.(?:js|css))"', html_text):
+                rel = m.group(1).lstrip("./")
+                cand = (www_root / rel).resolve()
+                try:
+                    cand.relative_to(www_root)
+                except ValueError:
+                    continue
+                if cand.is_file() and cand not in targets:
+                    targets.append(cand)
+            for cand in sorted(www_root.glob("chunk-*.js")):
+                if cand.is_file() and cand not in targets:
+                    targets.append(cand)
+        else:
+            template_path = _dashboard_html_template_path()
+            if template_path is not None and template_path.is_file():
+                targets.append(template_path)
+        for target in targets:
+            _preload_static_file(target)
+    except Exception:
+        pass
 _RATE_LIMIT: Dict[str, Tuple[float, float]] = {}
+_STATIC_RATE_LIMIT: Dict[str, Tuple[float, float]] = {}
 _RATE_LIMIT_LOCK = threading.Lock()
 _RATE_LIMIT_MAX = 1024
 
@@ -652,12 +702,31 @@ class _ControlHTTPServer(ThreadingHTTPServer):
 
 
 class _ControlHandler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
     server: _ControlHTTPServer
+
     def handle(self):
         try:
             super().handle()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             return
+
+    def _add_vary(self, value: str) -> None:
+        existing = list(getattr(self, "_vary_values", ()))
+        if value not in existing:
+            existing.append(value)
+        self._vary_values = existing
+
+    def _accepts_gzip(self) -> bool:
+        headers = getattr(self, "headers", None)
+        if not headers:
+            return False
+        raw = str(headers.get("Accept-Encoding", "")).lower()
+        return "gzip" in raw
+
+    def _is_compressible(self, content_type: str) -> bool:
+        return _is_compressible_type(content_type)
 
     def end_headers(self):
         cache_control = getattr(self, "_cache_control_override", None) or "no-store, no-cache, must-revalidate, max-age=0"
@@ -670,6 +739,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         req_origin = headers.get("Origin", "") if headers else ""
         cors_origin = str(getattr(self.server, "cors_origin", ""))
 
+        vary_values = list(getattr(self, "_vary_values", ()))
         if cors_origin == "*":
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -678,7 +748,10 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", cors_origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Radar-Vital-Token, X-RVT-Token, X-RVT-Auth")
-            self.send_header("Vary", "Origin")
+            if "Origin" not in vary_values:
+                vary_values.append("Origin")
+        if vary_values:
+            self.send_header("Vary", ", ".join(vary_values))
 
         csp = getattr(self.server, "content_security_policy", "")
         if csp:
@@ -689,11 +762,12 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         if bool(getattr(self.server, "tls_trusted", False)):
             self.send_header("Strict-Transport-Security", "max-age=31536000")
         super().end_headers()
-        if hasattr(self, "_cache_control_override"):
-            try:
-                delattr(self, "_cache_control_override")
-            except Exception:
-                pass
+        for attr in ("_cache_control_override", "_vary_values"):
+            if hasattr(self, attr):
+                try:
+                    delattr(self, attr)
+                except Exception:
+                    pass
 
     def log_message(self, format, *args):
         rendered = format % args if args else str(format)
@@ -705,29 +779,31 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         return host in {"127.0.0.1", "::1", "localhost"} or host.startswith("127.")
 
     def _reject_untrusted(self) -> bool:
-        if getattr(self.server, "bind_mode", "local") == "lan":
-            return self._rate_limited()
-        if self._trusted_local_request():
-            return self._rate_limited()
-        self._send_json(403, {"ok": False, "error": {"code": "LOCAL_ONLY", "message": "control API accepts loopback requests only"}})
-        return True
+        if getattr(self.server, "bind_mode", "local") != "lan" and not self._trusted_local_request():
+            self._send_json(403, {"ok": False, "error": {"code": "LOCAL_ONLY", "message": "control API accepts loopback requests only"}})
+            return True
+        path = urlparse(self.path).path if getattr(self, "path", None) else ""
+        is_static_get = getattr(self, "command", "") == "GET" and not path.startswith("/api/")
+        return self._rate_limited(static=is_static_get)
 
-    def _rate_limited(self) -> bool:
+    def _rate_limited(self, *, static: bool = False) -> bool:
         ip = (self.client_address[0] if self.client_address else "") or "unknown"
         now = time.monotonic()
+        bucket = _STATIC_RATE_LIMIT if static else _RATE_LIMIT
+        capacity = 400.0 if static else 30.0
         with _RATE_LIMIT_LOCK:
-            if len(_RATE_LIMIT) > _RATE_LIMIT_MAX:
+            if len(bucket) > _RATE_LIMIT_MAX:
                 stale_cutoff = now - 120.0
-                for key, (_, last_seen) in list(_RATE_LIMIT.items()):
-                    if last_seen < stale_cutoff or len(_RATE_LIMIT) > _RATE_LIMIT_MAX:
-                        _RATE_LIMIT.pop(key, None)
-            tokens, last = _RATE_LIMIT.get(ip, (30.0, now))
-            tokens = min(30.0, tokens + (now - last) * 30.0)
+                for key, (_, last_seen) in list(bucket.items()):
+                    if last_seen < stale_cutoff or len(bucket) > _RATE_LIMIT_MAX:
+                        bucket.pop(key, None)
+            tokens, last = bucket.get(ip, (capacity, now))
+            tokens = min(capacity, tokens + (now - last) * capacity)
             if tokens < 1.0:
-                _RATE_LIMIT[ip] = (tokens, now)
+                bucket[ip] = (tokens, now)
                 self._send_json(429, {"ok": False, "error": {"code": "RATE_LIMITED", "message": "too many requests"}})
                 return True
-            _RATE_LIMIT[ip] = (tokens - 1.0, now)
+            bucket[ip] = (tokens - 1.0, now)
         return False
 
     def _require_control_auth(self) -> bool:
@@ -854,24 +930,86 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         from rvt_trainer.api.sse import handle_sse_subscription
         handle_sse_subscription(self, session_id_hint=session_id_hint)
 
+    def _maybe_gzip_bytes(self, status: int, data: bytes, content_type: str) -> Tuple[bytes, bool]:
+        if (
+            status == 200
+            and len(data) >= 1024
+            and self._accepts_gzip()
+            and self._is_compressible(content_type)
+        ):
+            compressed = gzip.compress(data, compresslevel=1)
+            if len(compressed) < len(data):
+                return compressed, True
+        return data, False
+
+    def _get_static_file_entry(self, target: Path) -> Tuple[bytes, Optional[bytes], str]:
+        return _preload_static_file(target)
+
+    def _send_cached_bytes(
+        self,
+        target: Path,
+        content_type: str,
+        cache_control: Optional[str] = None,
+    ) -> None:
+        raw, gz, etag = self._get_static_file_entry(target)
+        headers = getattr(self, "headers", None)
+        if_none_match = (headers.get("If-None-Match", "") if headers else "").strip()
+        compressible = self._is_compressible(content_type) and gz is not None
+        if if_none_match and (if_none_match == "*" or etag in [t.strip() for t in if_none_match.split(",")]):
+            self.send_response(304)
+            if cache_control:
+                self._cache_control_override = cache_control
+            self.send_header("ETag", etag)
+            if compressible:
+                self._add_vary("Accept-Encoding")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        use_gzip = compressible and self._accepts_gzip() and gz is not None
+        body = gz if (use_gzip and gz is not None) else raw
+        self.send_response(200)
+        if cache_control:
+            self._cache_control_override = cache_control
+        self.send_header("Content-Type", content_type)
+        self.send_header("ETag", etag)
+        if compressible:
+            self._add_vary("Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _send_json(self, status: int, obj, cache_control: Optional[str] = None, content_type: str = "application/json; charset=utf-8"):
-        data = _json_safe_response(_schema_wrap(obj) if isinstance(obj, dict) else obj)
+        raw = _json_safe_response(_schema_wrap(obj) if isinstance(obj, dict) else obj)
+        data, is_gz = self._maybe_gzip_bytes(status, raw, content_type)
         self.send_response(status)
         if cache_control:
             self._cache_control_override = cache_control
         self.send_header("Content-Type", content_type)
+        if status == 200 and len(raw) >= 1024 and self._is_compressible(content_type):
+            self._add_vary("Accept-Encoding")
+        if is_gz:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
     def _send_bytes(self, status: int, data: bytes, content_type: str, cache_control: Optional[str] = None):
+        body = b"" if status in (204, 304) else data
+        out, is_gz = self._maybe_gzip_bytes(status, body, content_type)
         self.send_response(status)
         if cache_control:
             self._cache_control_override = cache_control
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
+        if status == 200 and len(body) >= 1024 and self._is_compressible(content_type):
+            self._add_vary("Accept-Encoding")
+        if is_gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(out)))
         self.end_headers()
-        self.wfile.write(data)
+        if out:
+            self.wfile.write(out)
 
     def _read_body(self):
         """Read and validate a JSON request body for a mutation endpoint.
@@ -935,14 +1073,14 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         if route_name == "legacy_service_worker":
             sw_path = _assets_root() / "rvt-sw.js"
             if sw_path.exists():
-                self._send_bytes(200, sw_path.read_bytes(), "application/javascript; charset=utf-8", cache_control="no-cache")
+                self._send_cached_bytes(sw_path, "application/javascript; charset=utf-8", cache_control="no-cache")
             else:
                 self._send_json(404, {"ok": False, "error": {"code": "LEGACY_SW_TOMBSTONE_NOT_FOUND", "message": "assets/rvt-sw.js is missing"}})
             return
         if route_name == "service_worker":
             sw_path = _assets_root() / "sw.js"
             if sw_path.exists():
-                self._send_bytes(200, sw_path.read_bytes(), "application/javascript; charset=utf-8", cache_control="no-cache")
+                self._send_cached_bytes(sw_path, "application/javascript; charset=utf-8", cache_control="no-cache")
             else:
                 self._send_json(404, {"ok": False, "error": {"code": "SW_NOT_FOUND", "message": "assets/sw.js is missing"}})
             return
@@ -961,7 +1099,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             if not target:
                 self._send_json(404, {"ok": False, "error": {"code": "ASSET_NOT_FOUND", "message": "asset not found"}})
                 return
-            self._send_bytes(200, target.read_bytes(), _content_type_for_asset(target), cache_control="public, max-age=31536000, immutable")
+            self._send_cached_bytes(target, _content_type_for_asset(target), cache_control="public, max-age=31536000, immutable")
             return
         if (
             path.startswith("/api/")
@@ -978,6 +1116,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
                 self._send_json(200, cached)
                 return
             try:
+                import urllib.request
                 # Perform network I/O outside _manifest_cache_lock so slow upstream fetches never stall concurrent callers
                 with urllib.request.urlopen(UPDATE_MANIFEST_URL, timeout=3) as response:
                     payload = json.loads(response.read().decode("utf-8"))
@@ -1043,6 +1182,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             })
             return
         if route_name == "ble_scan":
+            from rvt_trainer.transport.ble import scan_ble_devices_payload as _scan_ble_devices_payload
             q = parse_qs(parsed.query)
             timeout_s = float((q.get("timeout_s") or ["3"])[-1] or 3)
             self._send_json(200, _scan_ble_devices_payload(timeout_s=timeout_s))
@@ -1202,6 +1342,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             self._send_json(200, _effective_defaults(self.server.sessions_root))
             return
         if route_name == "serial_ports":
+            from rvt_trainer.transport.serial import _serial_ports_payload
             self._send_json(200, _serial_ports_payload(str(_effective_defaults(self.server.sessions_root).get("radar_port", DEFAULT_RADAR_PORT))))
             return
         if route_name == "preflight_all":
@@ -1209,6 +1350,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             include = q.pop("include", None)
             if include:
                 q["include"] = [x.strip() for x in str(include).split(",") if x.strip()]
+            from rvt_trainer.audit.runner import run_preflight_all as _run_preflight_all
             self._send_json(200, monolith_override("_run_preflight_all", _run_preflight_all)(sessions_root=self.server.sessions_root, **q))
             return
         if route_name == "help_schema":
@@ -1378,6 +1520,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             except Exception:
                 self._send_json(404, {"ok": False, "error": {"code": "SESSION_NOT_FOUND", "message": "session not found"}})
                 return
+            from rvt_trainer.session.analysis_jobs import _analysis_job_status
             self._send_json(200, _analysis_job_status(self.server.sessions_root, sid))
             return
         if route_name == "session_training_status":
@@ -1484,6 +1627,10 @@ class _ControlHandler(SimpleHTTPRequestHandler):
                     _api_error("OBJECTIVE_NOT_FOUND", "study objective not found"),
                 )
                 return
+            from rvt_trainer.statistics import (
+                format_condition_summary_csv as _format_condition_summary_csv,
+                format_ieee_latex_table as _format_ieee_latex_table,
+            )
             content = (
                 _format_ieee_latex_table(report)
                 if fmt == "latex"
@@ -1521,15 +1668,20 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         }
         if route_name in {
             "shell_root",
-            "shell_index",
             "shell_connect",
-            "shell_dashboard",
             "shell_live",
             "shell_home",
             "shell_settings",
             "shell_report",
             "shell_help",
         }:
+            split_shell = (_REPO_ROOT / "www" / "app.html").resolve()
+            if split_shell.is_file():
+                self._send_cached_bytes(split_shell, "text/html; charset=utf-8", cache_control="no-cache")
+                return
+            self.path = f"/{_DASHBOARD_HTML_NAME}"
+            path = f"/{_DASHBOARD_HTML_NAME}"
+        if route_name in {"shell_index", "shell_dashboard"}:
             self.path = f"/{_DASHBOARD_HTML_NAME}"
             path = f"/{_DASHBOARD_HTML_NAME}"
         if route_name == "legacy_live_dashboard":
@@ -1538,9 +1690,9 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         if path in dashboard_routes:
             template_path = _dashboard_html_template_path()
             if template_path is None:
-                self._send_bytes(200, _load_dashboard_template_text().encode("utf-8"), "text/html; charset=utf-8")
+                self._send_bytes(200, _load_dashboard_template_text().encode("utf-8"), "text/html; charset=utf-8", cache_control="no-cache")
                 return
-            self._send_bytes(200, template_path.read_bytes(), "text/html; charset=utf-8")
+            self._send_cached_bytes(template_path, "text/html; charset=utf-8", cache_control="no-cache")
             return
 
         # Serve compiled Angular chunks and assets from www/
@@ -1554,7 +1706,14 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             is_safe = False
 
         if is_safe and not clean_name.startswith(".rvt_tls") and www_target.is_file():
-            self._send_bytes(200, www_target.read_bytes(), _content_type_for_asset(www_target))
+            ctype = _content_type_for_asset(www_target)
+            if ctype.startswith("text/html"):
+                cc = "no-cache"
+            elif _HASHED_ASSET_RE.search(www_target.name):
+                cc = "public, max-age=31536000, immutable"
+            else:
+                cc = "public, max-age=3600"
+            self._send_cached_bytes(www_target, ctype, cache_control=cc)
             return
 
         self._send_json(404, {"ok": False, "error": {"code": "NOT_FOUND", "message": "public resource not found"}})
@@ -1677,6 +1836,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
                     _api_error("INVALID_STUDY_ANALYSIS", str(exc)),
                 )
                 return
+            from rvt_trainer.session.analysis_jobs import _start_study_analysis_job
             _start_study_analysis_job(self.server.sessions_root, job)
             self._send_json(202, {"ok": True, "job": job})
             return
@@ -1753,11 +1913,13 @@ class _ControlHandler(SimpleHTTPRequestHandler):
             if check_id in {"serial_port_probe", "ble_device_probe"} and self.server.supervisor.current():
                 self._send_json(409, {"ok": False, "error": {"code": "SESSION_IN_PROGRESS", "message": "hardware preflight is blocked while a session is active"}})
                 return
+            from rvt_trainer.audit.runner import run_preflight_check as _run_preflight_check
             self._send_json(200, _run_preflight_check(check_id, sessions_root=self.server.sessions_root, **body))
             return
         if route_name == "session_start":
             radar_port = str(body.get("radar_port") or DEFAULT_RADAR_PORT).strip() or DEFAULT_RADAR_PORT
             if str(radar_port).strip().lower() in {"auto", "autodetect", "auto-detect"}:
+                from rvt_trainer.transport.serial import auto_detect_radar_port as _auto_detect_radar_port
                 radar_port = _auto_detect_radar_port(DEFAULT_RADAR_PORT)
             ble_address = str(body.get("ble_address") or DEFAULT_BLE_ADDRESS).strip() or DEFAULT_BLE_ADDRESS
             header_key = (
@@ -1880,6 +2042,11 @@ class _ControlHandler(SimpleHTTPRequestHandler):
 
             def run_start_preflight():
                 try:
+                    from rvt_trainer.audit.runner import (
+                        SESSION_START_PREFLIGHT_IDS,
+                        _session_start_blocking_failures,
+                        run_preflight_all as _run_preflight_all,
+                    )
                     report = monolith_override("_run_preflight_all", _run_preflight_all)(
                         sessions_root=self.server.sessions_root,
                         port=radar_port,
@@ -1993,6 +2160,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
         if route_name == "session_analyse":
             sid = unquote(path.split("/")[3])
             try:
+                from rvt_trainer.session.analysis_jobs import _rerun_session_analysis
                 self._send_json(200, _rerun_session_analysis(str(_session_path(self.server.sessions_root, sid))))
             except Exception:
                 self._send_json(404, {"ok": False, "error": {"code": "SESSION_NOT_FOUND", "message": "session not found"}})
@@ -2141,6 +2309,7 @@ class _ControlHandler(SimpleHTTPRequestHandler):
                 job_id,
                 reason="Cancelled by operator.",
             )
+            from rvt_trainer.session.analysis_jobs import _STUDY_ANALYSIS_LOCK, _STUDY_ANALYSIS_PROCS
             with _STUDY_ANALYSIS_LOCK:
                 proc = _STUDY_ANALYSIS_PROCS.get(job_id)
             if proc is not None and proc.poll() is None:
@@ -2209,6 +2378,7 @@ class _ControlServer:
         handler = partial(_ControlHandler, directory=str(_REPO_ROOT))
         self.httpd: _ControlHTTPServer = cast(_ControlHTTPServer, ThreadingHTTPServer((host, int(port)), handler))
         if tls_cert and tls_key:
+            import ssl
             _ensure_self_signed_cert(tls_cert, tls_key, host if host not in {"0.0.0.0", "::"} else _guess_lan_ip())
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(tls_cert, tls_key)
@@ -2282,6 +2452,7 @@ class _ControlServer:
                 return
             self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
             self.thread.start()
+            threading.Thread(target=_prewarm_dashboard_assets, daemon=True, name="rvt-prewarm").start()
 
     def stop(self):
         with self._lifecycle_lock:

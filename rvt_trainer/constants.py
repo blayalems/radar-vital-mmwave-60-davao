@@ -7,18 +7,18 @@ import importlib.util
 import json
 import math
 import os
-import subprocess
 import sys
 import time
 import warnings
 from collections import deque
 from pathlib import Path
-from typing import Any, Deque, Dict, List, Optional, Sequence, cast
-
-import numpy as np
-import pandas as pd
+from typing import TYPE_CHECKING, Any, Deque, Dict, List, Optional, Sequence, cast
 
 from rvt_trainer.api.common import nan_safe
+
+if TYPE_CHECKING:
+    import subprocess
+    import pandas as pd
 from rvt_trainer.protocol_contract import (
     EXPECTED_RADAR_LOG_COLUMN_COUNT,
     EXPECTED_RADAR_LOG_TAIL,
@@ -53,9 +53,9 @@ def _trainer_command_prefix() -> List[str]:
         return [sys.executable, str(_TRAINER_ENTRYPOINT)]
     return [sys.executable, "-m", "rvt_trainer"]
 
-VERSION = "16.10.1"
-DASHBOARD_VERSION = "16.10.1"
-FIRMWARE_VERSION_EXPECTED = "v16.10.1"
+VERSION = "16.10.2"
+DASHBOARD_VERSION = "16.10.2"
+FIRMWARE_VERSION_EXPECTED = "v16.10.2"
 UPDATE_MANIFEST_URL = "https://blayalems.github.io/radar-vital-mmwave-60-davao/rvt-latest.json"
 
 MAX_JSON_BODY_BYTES = 1_048_576
@@ -273,13 +273,15 @@ def _pid_alive(pid) -> bool:
         return False
 
 
-def safe_series(df: pd.DataFrame, col: str, default=np.nan) -> pd.Series:
+def safe_series(df: pd.DataFrame, col: str, default=float("nan")) -> pd.Series:
+    import pandas as pd
+
     if col in df.columns:
         s = pd.to_numeric(df[col], errors="coerce").astype(float)
         if pd.isna(default):
             return s
         return s.fillna(float(default))
-    fill = np.nan if pd.isna(default) else float(default)
+    fill = float("nan") if pd.isna(default) else float(default)
     return pd.Series(fill, index=df.index, dtype=float)
 
 
@@ -361,7 +363,7 @@ def _safe_float_val(v, fmt=".2f") -> str:
         return "-"
     try:
         f = float(v)
-        return "-" if not np.isfinite(f) else format(f, fmt)
+        return "-" if not math.isfinite(f) else format(f, fmt)
     except Exception:
         return "-"
 
@@ -405,7 +407,7 @@ def _row_num(row: pd.Series, *names: str, default: float = float("nan")) -> floa
         if name not in row.index:
             continue
         value = _to_num(row.get(name), default=float("nan"))
-        if np.isfinite(value):
+        if math.isfinite(value):
             return float(value)
     return float(default)
 
@@ -478,6 +480,8 @@ def _first_existing(paths: Sequence[str]) -> Optional[str]:
 
 
 def _session_duration_s(df: pd.DataFrame) -> float:
+    import pandas as pd
+
     if not isinstance(df, pd.DataFrame) or len(df) == 0 or "timestamp_s" not in df.columns:
         return float("nan")
     ts = pd.to_numeric(df["timestamp_s"], errors="coerce").dropna()
@@ -487,6 +491,8 @@ def _session_duration_s(df: pd.DataFrame) -> float:
 
 
 def _histogram_from_series(series: pd.Series, names: Dict[int, str]) -> Dict[str, int]:
+    import pandas as pd
+
     if not isinstance(series, pd.Series) or len(series) == 0:
         return {}
     vals = pd.to_numeric(series, errors="coerce").dropna().round().astype(int)
@@ -529,5 +535,5 @@ def _summary_value(*values):
 def _decimate_records(records: List[Dict[str, object]], max_points: int) -> List[Dict[str, object]]:
     if max_points <= 0 or len(records) <= max_points:
         return records
-    step = max(1, int(np.ceil(len(records) / float(max_points))))
+    step = max(1, int(math.ceil(len(records) / float(max_points))))
     return records[::step][:max_points]

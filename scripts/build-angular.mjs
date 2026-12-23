@@ -47,11 +47,31 @@ async function main() {
   console.log('--- Phase 3: Bundling Self-Contained HTML Monolith ---');
   const indexPath = path.join(WWW, 'index.html');
   let builtIndexHtml = normalizeNewlines(await fs.readFile(indexPath, 'utf8'));
+  const fontPreloadLinks = [
+    '  <link rel="preload" href="./fonts/inter-6.woff2" as="font" type="font/woff2" crossorigin data-rvt-font-preload>',
+    '  <link rel="preload" href="./fonts/jetbrains-mono-5.woff2" as="font" type="font/woff2" crossorigin data-rvt-font-preload>',
+    '  <link rel="preload" href="./fonts/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin data-rvt-font-preload>'
+  ].join('\n');
   const runtimeFontLink = '  <link rel="stylesheet" href="./fonts/rvt-fonts.css" data-rvt-runtime-fonts>\n';
-  if (!builtIndexHtml.includes('data-rvt-runtime-fonts')) {
+  if (!builtIndexHtml.includes('data-rvt-font-preload')) {
+    if (builtIndexHtml.includes('data-rvt-runtime-fonts')) {
+      builtIndexHtml = builtIndexHtml.replace(
+        '  <link rel="stylesheet" href="./fonts/rvt-fonts.css" data-rvt-runtime-fonts>',
+        `${fontPreloadLinks}\n  <link rel="stylesheet" href="./fonts/rvt-fonts.css" data-rvt-runtime-fonts>`
+      );
+    } else {
+      builtIndexHtml = builtIndexHtml.replace('</head>', `${fontPreloadLinks}\n${runtimeFontLink}</head>`);
+    }
+    await fs.writeFile(indexPath, builtIndexHtml);
+  } else if (!builtIndexHtml.includes('data-rvt-runtime-fonts')) {
     builtIndexHtml = builtIndexHtml.replace('</head>', `${runtimeFontLink}</head>`);
     await fs.writeFile(indexPath, builtIndexHtml);
   }
+  // Emit the code-split HTTP shell served to live online browsers so initial
+  // render parses only the lean initial chunks while lazy routes load on demand.
+  // Self-contained monoliths remain at radar_vital_live_dashboard.html,
+  // www/index.html, and www/404.html for offline SW precache, Pages, and native shells.
+  await fs.writeFile(path.join(WWW, 'app.html'), builtIndexHtml);
   let indexHtml = builtIndexHtml;
 
   // 1. Gather all CSS stylesheet matches first (M4) to prevent stateful global regex mutation bugs

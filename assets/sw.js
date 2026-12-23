@@ -70,7 +70,8 @@ async function networkFirst(
   timeoutMs = 2000,
   cacheKey = request,
   fallbackKeys = [],
-  cacheRefreshRequest = null
+  cacheRefreshRequest = null,
+  event = null
 ) {
   const cache = await caches.open(CACHE);
   let timeoutId = 0;
@@ -84,12 +85,19 @@ async function networkFirst(
       if (cacheRefreshRequest) {
         // Route responses are returned to the online navigation, but only the
         // canonical dashboard response may replace the offline shell.
-        try {
-          const shell = await fetch(cacheRefreshRequest);
-          if (shell && shell.ok) await cache.put(cacheKey, shell.clone());
-        } catch (_) {
-          // Keep the successful route response even when refreshing the
-          // canonical offline shell fails.
+        const refreshTask = (async () => {
+          try {
+            const shell = await fetch(cacheRefreshRequest);
+            if (shell && shell.ok) await cache.put(cacheKey, shell.clone());
+          } catch (_) {
+            // Keep the successful route response even when refreshing the
+            // canonical offline shell fails.
+          }
+        })();
+        if (event && typeof event.waitUntil === 'function') {
+          event.waitUntil(refreshTask);
+        } else {
+          await refreshTask;
         }
       } else {
         cache.put(cacheKey, response.clone()).catch(() => {});
@@ -136,7 +144,8 @@ self.addEventListener('fetch', event => {
       2000,
       NAVIGATION_CACHE_KEY,
       [NAVIGATION_MONOLITH_KEY],
-      DASHBOARD
+      DASHBOARD,
+      event
     ));
     return;
   }

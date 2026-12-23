@@ -24,7 +24,6 @@ from rvt_trainer.constants import (
     _scoring_weights_hash,
     warn,
 )
-from rvt_trainer.features import feature_schema_hash
 from rvt_trainer.session.protocol_ledger import (
     append_session_attempt_event as _append_session_attempt_event,
     initialize_session_attempt as _initialize_session_attempt,
@@ -42,6 +41,8 @@ def _session_root_for_outputs(out_dir: str) -> str:
 
 
 def _manifest_identity(fw_truthfulness: Optional[Dict[str, object]] = None) -> Dict[str, object]:
+    from rvt_trainer.features import feature_schema_hash
+
     fw_truthfulness = fw_truthfulness if isinstance(fw_truthfulness, dict) else {}
     identity = {
         "sketch_version": fw_truthfulness.get("version", "unknown"),

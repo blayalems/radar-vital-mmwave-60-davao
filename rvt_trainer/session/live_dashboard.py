@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import csv
+import math
 import os
 import re
+import statistics
 import sys
 import threading
 import time
@@ -12,10 +14,10 @@ from collections import deque
 from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Deque, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Deque, Dict, List, Optional, Sequence
 
-import numpy as np
-import pandas as pd
+if TYPE_CHECKING:
+    import pandas as pd
 
 from rvt_trainer.api.common import (
     atomic_write_json as save_json,
@@ -49,7 +51,6 @@ from rvt_trainer.constants import (
     _to_num,
     warn,
 )
-from rvt_trainer.session._legacy_dashboard_template import _RAW_LEGACY_DASHBOARD_TEMPLATE
 
 class _CSVAppendTracker:
     def __init__(self, path: str, keep_rows: int = 240):
@@ -117,8 +118,6 @@ def _dashboard_json_path(session_dir: str) -> str:
     return os.path.join(session_dir, "live_dashboard.json")
 
 
-_DASHBOARD_TEMPLATE_EMBEDDED = _RAW_LEGACY_DASHBOARD_TEMPLATE
-
 _DASHBOARD_HTML_NAME = "radar_vital_live_dashboard.html"
 _LEGACY_DASHBOARD_HTML_NAMES = (
     "radar_vital_live_dashboard_v12_for_v16_0.html",
@@ -171,13 +170,27 @@ def _dashboard_template_candidates() -> List[Path]:
     return _dashboard_html_template_paths()
 
 
-_dashboard_template_path = _dashboard_html_template_path()
-if _dashboard_template_path is not None:
-    try:
-        _DASHBOARD_TEMPLATE_EMBEDDED = _dashboard_template_path.read_text(encoding="utf-8")
-    except Exception:
-        pass
-_DASHBOARD_TEMPLATE_EMBEDDED = _DASHBOARD_TEMPLATE_EMBEDDED.replace("v13.8.0 / v8.4.0", "v15 / v11")
+@lru_cache(maxsize=1)
+def _get_embedded_dashboard_template() -> str:
+    template_path = _dashboard_html_template_path()
+    text = ""
+    if template_path is not None:
+        try:
+            text = template_path.read_text(encoding="utf-8")
+        except Exception:
+            text = ""
+    if not text:
+        from rvt_trainer.session._legacy_dashboard_template import _RAW_LEGACY_DASHBOARD_TEMPLATE
+        text = _RAW_LEGACY_DASHBOARD_TEMPLATE
+    return text.replace("v13.8.0 / v8.4.0", "v15 / v11")
+
+
+def __getattr__(name: str):
+    if name == "_DASHBOARD_TEMPLATE_EMBEDDED":
+        return _get_embedded_dashboard_template()
+    if name == "_dashboard_template_path":
+        return _dashboard_html_template_path()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @lru_cache(maxsize=1)
@@ -189,7 +202,7 @@ def _load_dashboard_template_text() -> str:
                 return Path(path).read_text(encoding="utf-8")
             except Exception:
                 pass
-    return _DASHBOARD_TEMPLATE_EMBEDDED
+    return _get_embedded_dashboard_template()
 
 
 class _SilentDashboardHandler(SimpleHTTPRequestHandler):
@@ -234,7 +247,7 @@ class _DashboardServer:
 
 def _heart_pqi_gate(distance_cm) -> float:
     dist = _to_num(distance_cm, default=float("nan"))
-    if np.isfinite(dist) and dist > 1.0:
+    if math.isfinite(dist) and dist > 1.0:
         if dist <= 40.0:
             return HEART_PQI_GATE_NEAR
         if dist <= 80.0:
@@ -248,21 +261,21 @@ def _resolve_live_distance_cm(display_distance_cm: float, radar_row: Optional[Di
         _to_num(_row_get(radar_row, "reported_distance_cm"), default=float("nan")),
         _to_num(_row_get(radar_row, "reflector_distance_cm"), default=float("nan")),
     ):
-        if np.isfinite(candidate) and candidate > 0.0:
+        if math.isfinite(candidate) and candidate > 0.0:
             return float(candidate)
     return float("nan")
 
 
 def _hr_path_source_name(value) -> str:
     numeric = _to_num(value, default=float("nan"))
-    if not np.isfinite(numeric):
+    if not math.isfinite(numeric):
         return ""
     return HR_PATH_SOURCE_NAMES.get(int(round(numeric)), f"Source {int(round(numeric))}")
 
 
 def _harmonic_mode_labels(value) -> List[str]:
     numeric = _to_num(value, default=float("nan"))
-    if not np.isfinite(numeric):
+    if not math.isfinite(numeric):
         return []
     mode = int(round(numeric))
     return [label for bit, label in HARMONIC_MODE_BIT_LABELS.items() if mode & bit]
@@ -275,33 +288,39 @@ def _format_dashboard_event(prefix: str, line: str) -> str:
     return f"{prefix} {line}"
 
 
-def _coerce_numeric_series(df: pd.DataFrame, *names: str) -> pd.Series:
+def _coerce_numeric_series(df: "pd.DataFrame", *names: str) -> "pd.Series":
+    import pandas as pd
+
     for name in names:
         if name in df.columns:
             return pd.to_numeric(df[name], errors="coerce")
-    return pd.Series(np.nan, index=df.index, dtype=float)
+    return pd.Series(float("nan"), index=df.index, dtype=float)
 
 
-def _coerce_boolish_series(df: pd.DataFrame, *names: str) -> pd.Series:
+def _coerce_boolish_series(df: "pd.DataFrame", *names: str) -> "pd.Series":
     s = _coerce_numeric_series(df, *names)
     return s.fillna(0.0).astype(float)
 
 
-def _coerce_text_series(df: pd.DataFrame, *names: str) -> pd.Series:
+def _coerce_text_series(df: "pd.DataFrame", *names: str) -> "pd.Series":
+    import pandas as pd
+
     for name in names:
         if name in df.columns:
             return df[name].astype(str).replace({"nan": "", "None": ""}).fillna("")
     return pd.Series([""] * len(df), index=df.index, dtype=object)
 
 
-def _decode_enum_series(df: pd.DataFrame, name: str, mapping: Dict[int, str]) -> pd.Series:
+def _decode_enum_series(df: "pd.DataFrame", name: str, mapping: Dict[int, str]) -> "pd.Series":
+    import pandas as pd
+
     if name not in df.columns:
         return pd.Series([""] * len(df), index=df.index, dtype=object)
     s = pd.to_numeric(df[name], errors="coerce")
     return s.map(lambda v: mapping.get(int(v), str(int(v))) if pd.notna(v) else "").astype(object)
 
 
-def _prefer_display_series(df: pd.DataFrame, primary: str, *fallbacks: str, require_positive: bool = True) -> pd.Series:
+def _prefer_display_series(df: "pd.DataFrame", primary: str, *fallbacks: str, require_positive: bool = True) -> "pd.Series":
     out = _coerce_numeric_series(df, primary).copy()
     mask = out.isna() | ((out <= 0) if require_positive else False)
     for name in fallbacks:
@@ -315,13 +334,17 @@ def _prefer_display_series(df: pd.DataFrame, primary: str, *fallbacks: str, requ
     return out
 
 
-def _last_positive_or_nan(values: pd.Series) -> float:
-    s = pd.to_numeric(values, errors="coerce")
-    s = s[s.notna() & (s > 0)]
-    return float(s.iloc[-1]) if len(s) else float("nan")
+def _last_positive_or_nan(values: Any) -> float:
+    for raw in reversed(list(values)):
+        numeric = _to_num(raw, default=float("nan"))
+        if math.isfinite(numeric) and numeric > 0.0:
+            return float(numeric)
+    return float("nan")
 
 
-def _tracker_dataframe(tracker: _CSVAppendTracker) -> pd.DataFrame:
+def _tracker_dataframe(tracker: _CSVAppendTracker) -> "pd.DataFrame":
+    import pandas as pd
+
     if not tracker.recent_rows:
         return pd.DataFrame()
     return pd.DataFrame(list(tracker.recent_rows))
@@ -571,6 +594,8 @@ def _series_from_trackers(radar_tracker: _CSVAppendTracker, ref_tracker: _CSVApp
         out["ble_rr"] = [None] * len(rad_df)
         return out
 
+    import pandas as pd
+
     ref_small = pd.DataFrame({
         "_ts_s": ref_df["_ts_s"],
         "ref_hr": _coerce_numeric_series(ref_df, "ref_hr"),
@@ -591,10 +616,10 @@ def _series_from_trackers(radar_tracker: _CSVAppendTracker, ref_tracker: _CSVApp
 def _age_from_tracker(tracker: _CSVAppendTracker, now_elapsed_s: float) -> Optional[float]:
     row = tracker.last_row or {}
     t_ms = _to_num(_row_get(row, "timestamp_ms"), default=float("nan"))
-    if np.isfinite(t_ms):
+    if math.isfinite(t_ms):
         return max(0.0, float(now_elapsed_s) - float(t_ms) / 1000.0)
     t_s = _to_num(_row_get(row, "timestamp_s"), default=float("nan"))
-    if np.isfinite(t_s):
+    if math.isfinite(t_s):
         return max(0.0, float(now_elapsed_s) - float(t_s))
     return None
 
@@ -606,10 +631,10 @@ def _last_valid_age_s(tracker: _CSVAppendTracker, valid_keys: Sequence[str], ts_
     last_valid_ts = None
     for row in tracker.recent_rows:
         t = _to_num(_row_get(row, ts_key, "timestamp_s"), default=float("nan"))
-        if np.isfinite(t):
+        if math.isfinite(t):
             latest_ts = t
         valid_val = _to_num(_row_get(row, *valid_keys), default=float("nan"))
-        if np.isfinite(valid_val) and valid_val >= 0.5 and np.isfinite(t):
+        if math.isfinite(valid_val) and valid_val >= 0.5 and math.isfinite(t):
             last_valid_ts = t
     if latest_ts is None or last_valid_ts is None:
         return None
@@ -623,15 +648,14 @@ def _recent_rate_hz(tracker: _CSVAppendTracker, ts_key: str = "timestamp_ms", ma
     ts: List[float] = []
     for row in rows:
         t = _to_num(_row_get(row, ts_key, "timestamp_s"), default=float("nan"))
-        if np.isfinite(t):
+        if math.isfinite(t):
             ts.append(float(t))
     if len(ts) < 3:
         return None
-    diffs = np.diff(np.asarray(ts, dtype=float))
-    diffs = diffs[np.isfinite(diffs) & (diffs > 0)]
-    if diffs.size == 0:
+    diffs = [b - a for a, b in zip(ts, ts[1:]) if math.isfinite(b - a) and (b - a) > 0.0]
+    if not diffs:
         return None
-    med = float(np.median(diffs))
+    med = float(statistics.median(diffs))
     if med <= 0:
         return None
     return 1000.0 / med if ts_key == "timestamp_ms" or max(ts) > 1000.0 else 1.0 / med
@@ -652,15 +676,15 @@ def _build_dashboard_faults(radar: Dict[str, Any], ble: Dict[str, Any], threshol
 
     pqi_h_val = _to_num(pqi_h)
     pqi_b_val = _to_num(pqi_b)
-    if np.isfinite(pqi_h_val) and pqi_h_val < 0.20:
+    if math.isfinite(pqi_h_val) and pqi_h_val < 0.20:
         faults.append({"severity": "warn", "title": "PQI heart low", "copy": "Heart PQI is below 0.20, so HR may be held or invalid even if a number is visible."})
-    if np.isfinite(pqi_b_val) and pqi_b_val < 0.20:
+    if math.isfinite(pqi_b_val) and pqi_b_val < 0.20:
         faults.append({"severity": "warn", "title": "PQI breath low", "copy": "Breath PQI is below 0.20. Treat RR as suspect until the signal settles."})
     if radar.get("motion") == 1:
         faults.append({"severity": "bad", "title": "Motion detected", "copy": "Macro-motion is active. Hold still before trusting HR or RR."})
     if radar.get("human") == 0:
         faults.append({"severity": "bad", "title": "No human lock", "copy": "Presence is absent right now, so vitals are either stale or unavailable."})
-    if radar.get("human") == 1 and (ble.get("rows") in (0, None)) and (np.isfinite(float(radar.get("candidate_hr", float("nan")))) or np.isfinite(float(radar.get("candidate_rr", float("nan"))))):
+    if radar.get("human") == 1 and (ble.get("rows") in (0, None)) and (math.isfinite(float(radar.get("candidate_hr", float("nan")))) or math.isfinite(float(radar.get("candidate_rr", float("nan"))))):
         faults.append({"severity": "bad", "title": "Ghost target suspected", "copy": "No BLE/reference stream is present, but the radar still reports human presence and internal candidates. Review empty-room false positive behavior."})
     if radar.get("multi_target") == 1:
         faults.append({'severity': 'bad', 'title': 'Multi-target contamination', 'copy': f"Point-cloud / target-info reports {int(radar.get('num_targets') or 0)} targets. Host DSP should treat this window as contaminated."})
@@ -669,7 +693,7 @@ def _build_dashboard_faults(radar: Dict[str, Any], ble: Dict[str, Any], threshol
     if radar.get("doppler_motion") == 1 and radar.get("motion") == 0:
         faults.append({"severity": "warn", "title": "Doppler-only motion", "copy": "Point-cloud Doppler shows motion even though phase-energy motion has not fully opened yet."})
 
-    if radar.get("logged_hr_valid") != 1 and np.isfinite(float(radar.get("candidate_hr", float('nan')))):
+    if radar.get("logged_hr_valid") != 1 and math.isfinite(float(radar.get("candidate_hr", float('nan')))):
         faults.append({
             "severity": "warn",
             "title": "HR not published",
@@ -681,7 +705,7 @@ def _build_dashboard_faults(radar: Dict[str, Any], ble: Dict[str, Any], threshol
             "title": "HR stale/frozen suppressed",
             "copy": f"HR publish is blocked by stale/frozen source evidence. Freeze duration={radar.get('hr_freeze_duration_ms')} ms; trust age={radar.get('hr_trust_age_ms')} ms."
         })
-    if radar.get("logged_rr_valid") != 1 and np.isfinite(float(radar.get("candidate_rr", float('nan')))):
+    if radar.get("logged_rr_valid") != 1 and math.isfinite(float(radar.get("candidate_rr", float('nan')))):
         faults.append({
             "severity": "warn",
             "title": "RR not published",
@@ -690,20 +714,20 @@ def _build_dashboard_faults(radar: Dict[str, Any], ble: Dict[str, Any], threshol
 
     reported_hr: Any = radar.get("reported_hr")
     reported_rr: Any = radar.get("reported_rr")
-    if np.isfinite(float(radar.get("candidate_hr", float("nan"))) ) and not (np.isfinite(float(reported_hr)) and float(reported_hr) > 0.0):
+    if math.isfinite(float(radar.get("candidate_hr", float("nan"))) ) and not (math.isfinite(float(reported_hr)) and float(reported_hr) > 0.0):
         faults.append({
             "severity": "warn",
             "title": "Radar HR is internal only",
             "copy": "The displayed radar HR is an internal smoothed estimate, not a validated published output for this instant."
         })
-    if np.isfinite(float(radar.get("candidate_rr", float("nan"))) ) and not (np.isfinite(float(reported_rr)) and float(reported_rr) > 0.0):
+    if math.isfinite(float(radar.get("candidate_rr", float("nan"))) ) and not (math.isfinite(float(reported_rr)) and float(reported_rr) > 0.0):
         faults.append({
             "severity": "warn",
             "title": "Radar RR is internal only",
             "copy": "The displayed radar RR is an internal smoothed estimate, not a validated published output for this instant."
         })
 
-    if np.isfinite(float(hr)) and np.isfinite(float(rr)) and float(hr) > 0.0 and float(rr) > 0.0:
+    if math.isfinite(float(hr)) and math.isfinite(float(rr)) and float(hr) > 0.0 and float(rr) > 0.0:
         ratio = float(hr) / max(float(rr), 1e-6)
         if ratio < 3.0 or ratio > 8.0:
             faults.append({
@@ -712,17 +736,17 @@ def _build_dashboard_faults(radar: Dict[str, Any], ble: Dict[str, Any], threshol
                 "copy": f"Radar HR/RR ratio is {ratio:.1f}:1, outside the usual rest-range sanity band. Review for possible harmonic lock or unstable tracking."
             })
 
-    if np.isfinite(float(hr)) and np.isfinite(float(ref_hr)):
+    if math.isfinite(float(hr)) and math.isfinite(float(ref_hr)):
         d = abs(float(hr) - float(ref_hr))
         if d > float(thresholds.get("hr_delta_crit", 8.0)):
             faults.append({"severity": "bad", "title": "HR mismatch critical", "copy": f"Radar HR differs from BLE by {d:.1f} bpm."})
         elif d > float(thresholds.get("hr_delta_warn", 3.0)):
             faults.append({"severity": "warn", "title": "HR mismatch elevated", "copy": f"Radar HR differs from BLE by {d:.1f} bpm."})
-    if np.isfinite(float(rr)) and np.isfinite(float(ref_rr)):
+    if math.isfinite(float(rr)) and math.isfinite(float(ref_rr)):
         d = abs(float(rr) - float(ref_rr))
         if d > float(thresholds.get("rr_delta_crit", 4.0)):
             faults.append({"severity": "bad", "title": "RR mismatch critical", "copy": f"Radar RR differs from BLE by {d:.1f} br/min."})
-            if (np.isfinite(float(rr)) and np.isfinite(float(ref_rr)) and float(rr) > (float(ref_rr) * 1.5)):
+            if (math.isfinite(float(rr)) and math.isfinite(float(ref_rr)) and float(rr) > (float(ref_rr) * 1.5)):
                 faults.append({"severity": "bad", "title": "RR harmonic-lock suspected", "copy": "Radar RR is much higher than BLE while still marked valid. Review anchor lock / harmonic rejection behavior."})
         elif d > float(thresholds.get("rr_delta_warn", 2.0)):
             faults.append({"severity": "warn", "title": "RR mismatch elevated", "copy": f"Radar RR differs from BLE by {d:.1f} br/min."})
@@ -767,12 +791,12 @@ def _write_live_dashboard_json(session_dir: str, status: str, elapsed: float, re
     logged_rr_now = _to_num(_row_get(radar_row, "logged_rr_valid"), default=0.0) >= 0.5
     reported_hr_now = _to_num(_row_get(radar_row, "reported_hr"), default=float("nan"))
     reported_rr_now = _to_num(_row_get(radar_row, "reported_rr"), default=float("nan"))
-    display_hr = reported_hr_now if logged_hr_now and np.isfinite(reported_hr_now) and reported_hr_now > 0.0 else float("nan")
-    display_rr = reported_rr_now if logged_rr_now and np.isfinite(reported_rr_now) and reported_rr_now > 0.0 else float("nan")
-    display_dist = _last_positive_or_nan(pd.Series(series.get("distance_cm", []), dtype=float)) if series.get("distance_cm") else float("nan")
+    display_hr = reported_hr_now if logged_hr_now and math.isfinite(reported_hr_now) and reported_hr_now > 0.0 else float("nan")
+    display_rr = reported_rr_now if logged_rr_now and math.isfinite(reported_rr_now) and reported_rr_now > 0.0 else float("nan")
+    display_dist = _last_positive_or_nan(series.get("distance_cm", [])) if series.get("distance_cm") else float("nan")
     harmonic_mode_live = _to_num(_row_get(radar_row, "harmonic_mode"), default=float("nan"))
     session_phase_live = _to_num(_row_get(radar_row, "session_phase"), default=float("nan"))
-    session_phase_int = int(round(session_phase_live)) if np.isfinite(session_phase_live) else None
+    session_phase_int = int(round(session_phase_live)) if math.isfinite(session_phase_live) else None
     hr_path_source_live = _to_num(_row_get(radar_row, "hr_path_source"), default=float("nan"))
     hr_anchor_source_live = _to_num(_row_get(radar_row, "hr_anchor_source"), default=float("nan"))
     distance_for_pqi_gate = _resolve_live_distance_cm(display_dist, radar_row)
@@ -790,7 +814,7 @@ def _write_live_dashboard_json(session_dir: str, status: str, elapsed: float, re
         "raw_hr_corrected": _to_num(_row_get(radar_row, "raw_hr_corrected"), default=float("nan")),
         "latched_raw_hr": _to_num(_row_get(radar_row, "latched_raw_hr"), default=float("nan")),
         "harmonic_mode": harmonic_mode_live,
-        "harmonic_mode_hex": (None if not np.isfinite(harmonic_mode_live) else f"0x{int(round(harmonic_mode_live)):02X}"),
+        "harmonic_mode_hex": (None if not math.isfinite(harmonic_mode_live) else f"0x{int(round(harmonic_mode_live)):02X}"),
         "harmonic_mode_labels": _harmonic_mode_labels(harmonic_mode_live),
         "session_phase": session_phase_live,
         "session_phase_name": SESSION_PHASE_NAMES.get(session_phase_int, str(session_phase_int)) if session_phase_int is not None else "",
@@ -876,25 +900,25 @@ def _write_live_dashboard_json(session_dir: str, status: str, elapsed: float, re
         "hr_anchor_source": hr_anchor_source_live,
         "hr_anchor_source_name": (
             HR_ANCHOR_SOURCE_NAMES.get(int(round(hr_anchor_source_live)), "")
-            if np.isfinite(hr_anchor_source_live) else ""
+            if math.isfinite(hr_anchor_source_live) else ""
         ),
         "hr_anchor_err_bpm": _to_num(_row_get(radar_row, "hr_anchor_err_bpm"), default=float("nan")),
         "hr_raw_high_bias_suspect": int(_to_num(_row_get(radar_row, "hr_raw_high_bias_suspect"), default=0.0) >= 0.5),
         "module_firmware_version": (
             None
-            if any((not np.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
+            if any((not math.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
                    for key in ("module_fw_major", "module_fw_sub", "module_fw_mod"))
             else f"{int(_to_num(_row_get(radar_row, 'module_fw_major'), default=-1))}.{int(_to_num(_row_get(radar_row, 'module_fw_sub'), default=-1))}.{int(_to_num(_row_get(radar_row, 'module_fw_mod'), default=-1))}"
         ),
         "sketch_firmware_version": (
             None
-            if any((not np.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
+            if any((not math.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
                    for key in ("sketch_major", "sketch_sub", "sketch_mod"))
             else f"{int(_to_num(_row_get(radar_row, 'sketch_major'), default=-1))}.{int(_to_num(_row_get(radar_row, 'sketch_sub'), default=-1))}.{int(_to_num(_row_get(radar_row, 'sketch_mod'), default=-1))}"
         ),
         "firmware_version": (
             None
-            if any((not np.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
+            if any((not math.isfinite(_to_num(_row_get(radar_row, key), default=float("nan")))) or (int(_to_num(_row_get(radar_row, key), default=-1)) < 0)
                    for key in ("sketch_major", "sketch_sub", "sketch_mod"))
             else f"{int(_to_num(_row_get(radar_row, 'sketch_major'), default=-1))}.{int(_to_num(_row_get(radar_row, 'sketch_sub'), default=-1))}.{int(_to_num(_row_get(radar_row, 'sketch_mod'), default=-1))}"
         ),
@@ -973,7 +997,7 @@ def _write_live_dashboard_json(session_dir: str, status: str, elapsed: float, re
         "fs_fallback_used": int(_to_num(_row_get(radar_row, "fs_fallback_used"), default=0.0) >= 0.5),
         "module_fw_valid": int(_to_num(_row_get(radar_row, "module_fw_valid"), default=(
             1.0 if (
-                all(np.isfinite(_to_num(_row_get(radar_row, key), default=float("nan"))) and int(_to_num(_row_get(radar_row, key), default=-1)) >= 0
+                all(math.isfinite(_to_num(_row_get(radar_row, key), default=float("nan"))) and int(_to_num(_row_get(radar_row, key), default=-1)) >= 0
                     for key in ("module_fw_major", "module_fw_sub", "module_fw_mod"))
             ) else 0.0
         )) >= 0.5),
@@ -1115,11 +1139,12 @@ def _start_dashboard_server(session_dir: str, port: int = 8765) -> _DashboardSer
 def _mock_live_payload(seq: int = 0, window_s: int = 60) -> Dict[str, object]:
     now = time.time()
     n = max(30, min(600, int(window_s)))
-    ts = np.linspace(max(0.0, now - n), now, n)
-    phase = ts - ts[0]
-    hr = 72.0 + 5.0 * np.sin(phase / 7.5) + 1.5 * np.sin(phase / 2.7)
-    rr = 15.0 + 1.2 * np.sin(phase / 9.0)
-    pqi = np.clip(0.55 + 0.35 * np.sin(phase / 11.0), 0.05, 0.95)
+    start = max(0.0, now - n)
+    step = (now - start) / (n - 1) if n > 1 else 0.0
+    phase = [i * step for i in range(n)]
+    hr = [72.0 + 5.0 * math.sin(p / 7.5) + 1.5 * math.sin(p / 2.7) for p in phase]
+    rr = [15.0 + 1.2 * math.sin(p / 9.0) for p in phase]
+    pqi = [min(0.95, max(0.05, 0.55 + 0.35 * math.sin(p / 11.0))) for p in phase]
     return {
         "schema_version": LIVE_EVENT_SCHEMA_VERSION,
         "revision": int(now * 1000),
@@ -1127,7 +1152,7 @@ def _mock_live_payload(seq: int = 0, window_s: int = 60) -> Dict[str, object]:
         "meta": {
             "status": "mock",
             "session_id": "mock",
-            "elapsed_s": float(phase[-1]) if len(phase) else 0.0,
+            "elapsed_s": float(phase[-1]) if phase else 0.0,
             "remaining_s": None,
             "note": "Integrated mock sensor mode",
         },
@@ -1136,15 +1161,15 @@ def _mock_live_payload(seq: int = 0, window_s: int = 60) -> Dict[str, object]:
             "reported_rr": float(rr[-1]),
             "pqi_heart": float(pqi[-1]),
             "pqi_breath": float(pqi[-1]),
-            "distance_cm": 62.0 + 2.0 * np.sin(phase[-1] / 13.0),
+            "distance_cm": 62.0 + 2.0 * math.sin(phase[-1] / 13.0),
             "fps": 20.0,
         },
         "series": {
-            "t": [float(x - ts[0]) for x in ts],
-            "reported_hr": [float(x) for x in hr],
-            "reported_rr": [float(x) for x in rr],
-            "pqi": [float(x) for x in pqi],
-            "confidence": [float(x) for x in pqi],
+            "t": phase,
+            "reported_hr": hr,
+            "reported_rr": rr,
+            "pqi": pqi,
+            "confidence": list(pqi),
         },
         "events": [f"[MOCK] virtual radar frame {seq}"],
     }

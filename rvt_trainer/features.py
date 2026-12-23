@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Dict, Iterable, List, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Sequence, Tuple
 
-import numpy as np
-import pandas as pd
+if TYPE_CHECKING:
+    import numpy as np
+    import pandas as pd
 
 from rvt_trainer.constants import FEATURE_SCHEMA_VERSION, safe_series
 
@@ -205,32 +206,61 @@ def assert_ml_feature_schema(cols: Sequence[str], *, allow_policy_features: bool
         )
 
 
+def _to_float64_matrix(df: pd.DataFrame, cols: Sequence[str]) -> np.ndarray:
+    import numpy as np
+    import pandas as pd
+
+    sub = df.reindex(columns=cols)
+    non_num = [c for c in cols if not pd.api.types.is_numeric_dtype(sub[c].dtype)]
+    if non_num:
+        sub = sub.copy()
+        for c in non_num:
+            sub[c] = pd.to_numeric(sub[c], errors="coerce")
+    return sub.to_numpy(dtype=np.float64, copy=True)
+
+
 def engineer_temporal_features(df: pd.DataFrame, feature_mode: str = "full") -> pd.DataFrame:
-    df = df.copy()
+    import numpy as np
+    import pandas as pd
+
     lag_cols = TEMPORAL_BASE_COLS_FULL if feature_mode == "full" else TEMPORAL_BASE_COLS_CORE
+    is_full = feature_mode == "full"
 
     def add_group_features(g: pd.DataFrame) -> pd.DataFrame:
         g = g.sort_values("timestamp_s").copy()
+        new_cols: Dict[str, Any] = {}
         rr = safe_series(g, "reported_rr_mean")
         rr_safe = rr.where(rr > 0, np.nan)
-        g["hr_rr_ratio"]         = safe_series(g, "reported_hr_mean") / rr_safe
-        g["pqi_product"]         = safe_series(g, "pqi_heart_mean") * safe_series(g, "pqi_breath_mean")
-        g["raw_reported_hr_diff"] = safe_series(g, "raw_hr_mean") - safe_series(g, "reported_hr_mean")
-        g["raw_reported_rr_diff"] = safe_series(g, "raw_rr_mean") - safe_series(g, "reported_rr_mean")
-        g["hr_raw_candidate_delta"] = (safe_series(g, "raw_hr_mean") - safe_series(g, "candidate_hr_mean")).abs()
-        g["spec_zc_delta"] = (safe_series(g, "hr_spec_bpm_mean") - safe_series(g, "hr_zc_bpm_mean")).abs()
-        g["candidate_hr_minus_reported_hr"] = safe_series(g, "candidate_hr_mean") - safe_series(g, "reported_hr_mean")
-        g["candidate_rr_minus_reported_rr"] = safe_series(g, "candidate_rr_mean") - safe_series(g, "reported_rr_mean")
-        g["candidate_hr_minus_raw_hr"] = safe_series(g, "candidate_hr_mean") - safe_series(g, "raw_hr_mean")
-        g["candidate_rr_minus_raw_rr"] = safe_series(g, "candidate_rr_mean") - safe_series(g, "raw_rr_mean")
-        g["candidate_hr_minus_raw_hr_corrected"] = safe_series(g, "candidate_hr_mean") - safe_series(g, "raw_hr_corrected_mean")
-        g["candidate_rr_minus_raw_rr_effective"] = safe_series(g, "candidate_rr_mean") - safe_series(g, "raw_rr_effective_mean")
-        g["candidate_hr_minus_reported_hr_mean"] = g["candidate_hr_minus_reported_hr"]
-        g["candidate_rr_minus_reported_rr_mean"] = g["candidate_rr_minus_reported_rr"]
-        g["candidate_hr_minus_raw_hr_mean"] = g["candidate_hr_minus_raw_hr"]
-        g["candidate_rr_minus_raw_rr_mean"] = g["candidate_rr_minus_raw_rr"]
-        g["candidate_hr_minus_raw_hr_corrected_mean"] = g["candidate_hr_minus_raw_hr_corrected"]
-        g["candidate_rr_minus_raw_rr_effective_mean"] = g["candidate_rr_minus_raw_rr_effective"]
+        hr_mean = safe_series(g, "reported_hr_mean")
+        raw_hr = safe_series(g, "raw_hr_mean")
+        raw_rr = safe_series(g, "raw_rr_mean")
+        cand_hr = safe_series(g, "candidate_hr_mean")
+        cand_rr = safe_series(g, "candidate_rr_mean")
+        new_cols["hr_rr_ratio"] = hr_mean / rr_safe
+        new_cols["pqi_product"] = safe_series(g, "pqi_heart_mean") * safe_series(g, "pqi_breath_mean")
+        new_cols["raw_reported_hr_diff"] = raw_hr - hr_mean
+        new_cols["raw_reported_rr_diff"] = raw_rr - rr
+        new_cols["hr_raw_candidate_delta"] = (raw_hr - cand_hr).abs()
+        new_cols["spec_zc_delta"] = (safe_series(g, "hr_spec_bpm_mean") - safe_series(g, "hr_zc_bpm_mean")).abs()
+        d_cand_hr_rep = cand_hr - hr_mean
+        d_cand_rr_rep = cand_rr - rr
+        d_cand_hr_raw = cand_hr - raw_hr
+        d_cand_rr_raw = cand_rr - raw_rr
+        d_cand_hr_corr = cand_hr - safe_series(g, "raw_hr_corrected_mean")
+        d_cand_rr_eff = cand_rr - safe_series(g, "raw_rr_effective_mean")
+        new_cols["candidate_hr_minus_reported_hr"] = d_cand_hr_rep
+        new_cols["candidate_rr_minus_reported_rr"] = d_cand_rr_rep
+        new_cols["candidate_hr_minus_raw_hr"] = d_cand_hr_raw
+        new_cols["candidate_rr_minus_raw_rr"] = d_cand_rr_raw
+        new_cols["candidate_hr_minus_raw_hr_corrected"] = d_cand_hr_corr
+        new_cols["candidate_rr_minus_raw_rr_effective"] = d_cand_rr_eff
+        new_cols["candidate_hr_minus_reported_hr_mean"] = d_cand_hr_rep
+        new_cols["candidate_rr_minus_reported_rr_mean"] = d_cand_rr_rep
+        new_cols["candidate_hr_minus_raw_hr_mean"] = d_cand_hr_raw
+        new_cols["candidate_rr_minus_raw_rr_mean"] = d_cand_rr_raw
+        new_cols["candidate_hr_minus_raw_hr_corrected_mean"] = d_cand_hr_corr
+        new_cols["candidate_rr_minus_raw_rr_effective_mean"] = d_cand_rr_eff
+        zeros = np.zeros(len(g), dtype=float)
         for delta_col in (
             "candidate_hr_minus_reported_hr",
             "candidate_rr_minus_reported_rr",
@@ -239,36 +269,58 @@ def engineer_temporal_features(df: pd.DataFrame, feature_mode: str = "full") -> 
             "candidate_hr_minus_raw_hr_corrected",
             "candidate_rr_minus_raw_rr_effective",
         ):
-            g[f"{delta_col}_std"] = 0.0
-        g["rr_source_latched_ok_frac"] = safe_series(g, "rr_source_latched_ok_mean", default=0.0)
-        g["buffer_zero_injected_mean"] = safe_series(g, "buffer_zero_injected_mean", default=0.0)
+            new_cols[f"{delta_col}_std"] = zeros
+        new_cols["rr_source_latched_ok_frac"] = safe_series(g, "rr_source_latched_ok_mean", default=0.0)
+        new_cols["buffer_zero_injected_mean"] = safe_series(g, "buffer_zero_injected_mean", default=0.0)
         harmonic = safe_series(g, "harmonic_mode_max", default=0.0).fillna(0.0).round().astype(int)
-        g["harm_rr_raw_harmonic"] = ((harmonic & 0x01) > 0).astype(float)
-        g["harm_hr_arbiter_corrected"] = ((harmonic & 0x02) > 0).astype(float)
-        g["harm_hr_half_rate"] = ((harmonic & 0x04) > 0).astype(float)
-        g["harm_hr_ambiguous"] = ((harmonic & 0x08) > 0).astype(float)
-        g["harm_rr_subharmonic"] = ((harmonic & 0x10) > 0).astype(float)
-        g["harm_rr_harmonic"] = ((harmonic & 0x20) > 0).astype(float)
+        new_cols["harm_rr_raw_harmonic"] = ((harmonic & 0x01) > 0).astype(float)
+        new_cols["harm_hr_arbiter_corrected"] = ((harmonic & 0x02) > 0).astype(float)
+        new_cols["harm_hr_half_rate"] = ((harmonic & 0x04) > 0).astype(float)
+        new_cols["harm_hr_ambiguous"] = ((harmonic & 0x08) > 0).astype(float)
+        new_cols["harm_rr_subharmonic"] = ((harmonic & 0x10) > 0).astype(float)
+        new_cols["harm_rr_harmonic"] = ((harmonic & 0x20) > 0).astype(float)
         phase = safe_series(g, "session_phase_last", default=0.0).fillna(0.0).round().astype(int)
-        g["phase_absent"] = (phase == 0).astype(float)
-        g["phase_warmup"] = (phase == 1).astype(float)
-        g["phase_settling"] = (phase == 2).astype(float)
-        g["phase_locked"] = (phase == 3).astype(float)
-        g["phase_post_motion"] = (phase == 4).astype(float)
-        g["phase_leaving"] = (phase == 5).astype(float)
-        for col in [c for c in lag_cols if c in g.columns]:
-            s = safe_series(g, col)
-            for lag in (1, 2, 5):
-                g[f"{col}_lag{lag}"]     = s.shift(lag)
-            g[f"{col}_d1"]           = s.diff()
-            g[f"{col}_roll3_mean"]   = s.rolling(window=3,  min_periods=1).mean()
-            g[f"{col}_roll3_std"]    = s.rolling(window=3,  min_periods=2).std(ddof=0)
-            g[f"{col}_roll5_mean"]   = s.rolling(window=5,  min_periods=1).mean()
-            g[f"{col}_roll5_std"]    = s.rolling(window=5,  min_periods=2).std(ddof=0)
-            if feature_mode == "full":
-                g[f"{col}_roll10_mean"] = s.rolling(window=10, min_periods=1).mean()
-                g[f"{col}_roll10_std"]  = s.rolling(window=10, min_periods=2).std(ddof=0)
-        return g
+        new_cols["phase_absent"] = (phase == 0).astype(float)
+        new_cols["phase_warmup"] = (phase == 1).astype(float)
+        new_cols["phase_settling"] = (phase == 2).astype(float)
+        new_cols["phase_locked"] = (phase == 3).astype(float)
+        new_cols["phase_post_motion"] = (phase == 4).astype(float)
+        new_cols["phase_leaving"] = (phase == 5).astype(float)
+        present_lag_cols = [c for c in lag_cols if c in g.columns or c in new_cols]
+        if present_lag_cols:
+            base_lag = pd.DataFrame(
+                {c: (new_cols[c] if c in new_cols else safe_series(g, c)) for c in present_lag_cols},
+                index=g.index,
+            )
+            lag1 = base_lag.shift(1)
+            lag2 = base_lag.shift(2)
+            lag5 = base_lag.shift(5)
+            d1 = base_lag.diff()
+            roll3_mean = base_lag.rolling(window=3, min_periods=1).mean()
+            roll3_std = base_lag.rolling(window=3, min_periods=2).std(ddof=0)
+            roll5_mean = base_lag.rolling(window=5, min_periods=1).mean()
+            roll5_std = base_lag.rolling(window=5, min_periods=2).std(ddof=0)
+            if is_full:
+                roll10_mean = base_lag.rolling(window=10, min_periods=1).mean()
+                roll10_std = base_lag.rolling(window=10, min_periods=2).std(ddof=0)
+            for col in present_lag_cols:
+                new_cols[f"{col}_lag1"] = lag1[col]
+                new_cols[f"{col}_lag2"] = lag2[col]
+                new_cols[f"{col}_lag5"] = lag5[col]
+                new_cols[f"{col}_d1"] = d1[col]
+                new_cols[f"{col}_roll3_mean"] = roll3_mean[col]
+                new_cols[f"{col}_roll3_std"] = roll3_std[col]
+                new_cols[f"{col}_roll5_mean"] = roll5_mean[col]
+                new_cols[f"{col}_roll5_std"] = roll5_std[col]
+                if is_full:
+                    new_cols[f"{col}_roll10_mean"] = roll10_mean[col]
+                    new_cols[f"{col}_roll10_std"] = roll10_std[col]
+        for col in list(new_cols):
+            if col in g.columns:
+                g[col] = new_cols.pop(col)
+        if not new_cols:
+            return g
+        return pd.concat([g, pd.DataFrame(new_cols, index=g.index)], axis=1)
 
     groups = [add_group_features(g) for _, g in df.groupby("session_id", sort=False)]
     return pd.concat(groups, ignore_index=True)
@@ -279,6 +331,9 @@ def pick_feature_columns(
     max_nan_frac: float, min_variance: float,
     allow_policy_features: bool = False,
 ) -> List[str]:
+    import numpy as np
+    import pandas as pd
+
     base     = BASE_FEATURES_FULL if feature_mode == "full" else BASE_FEATURES_CORE
     suffixes = TEMPORAL_SUFFIXES_FULL if feature_mode == "full" else TEMPORAL_SUFFIXES_CORE
     temporal = [c for c in df.columns if any(c.endswith("_" + s) for s in suffixes)]
@@ -304,29 +359,68 @@ def pick_feature_columns(
 def prepare_feature_matrix(
     train_df: pd.DataFrame, apply_df: pd.DataFrame, feature_cols: Sequence[str],
 ) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, float], List[str]]:
-    X_train = train_df.reindex(columns=feature_cols).apply(pd.to_numeric, errors="coerce")
-    X_apply = apply_df.reindex(columns=feature_cols).apply(pd.to_numeric, errors="coerce")
-    mask_train = X_train.isna().copy()
-    mask_apply = X_apply.isna().copy()
-    impute_values = X_train.median(axis=0, skipna=True).fillna(0.0).to_dict()
-    missing_cols  = [c for c in feature_cols if mask_train[c].any() or mask_apply[c].any()]
-    for c in feature_cols:
-        X_train[c] = X_train[c].fillna(impute_values[c])
-        X_apply[c] = X_apply[c].fillna(impute_values[c])
-    for c in missing_cols:
-        X_train[f"{c}__missing"] = mask_train[c].astype(float)
-        X_apply[f"{c}__missing"] = mask_apply[c].astype(float)
-    return X_train.astype(np.float32), X_apply.astype(np.float32), impute_values, missing_cols
+    import numpy as np
+    import pandas as pd
+
+    cols = list(feature_cols)
+    arr_train = _to_float64_matrix(train_df, cols)
+    arr_apply = _to_float64_matrix(apply_df, cols)
+    mask_train = np.isnan(arr_train)
+    mask_apply = np.isnan(arr_apply)
+    n_cols = len(cols)
+    medians = np.zeros(n_cols, dtype=np.float64)
+    if n_cols:
+        has_valid = ~np.all(mask_train, axis=0)
+        if has_valid.any():
+            m_valid = np.nanmedian(arr_train[:, has_valid], axis=0)
+            m_valid = np.where(np.isfinite(m_valid), m_valid, 0.0)
+            medians[has_valid] = m_valid
+    impute_values = {c: float(medians[i]) for i, c in enumerate(cols)}
+    r_tr, c_tr = np.where(mask_train)
+    if r_tr.size:
+        arr_train[r_tr, c_tr] = medians[c_tr]
+    r_ap, c_ap = np.where(mask_apply)
+    if r_ap.size:
+        arr_apply[r_ap, c_ap] = medians[c_ap]
+    missing_idx = np.flatnonzero(mask_train.any(axis=0) | mask_apply.any(axis=0)) if n_cols else np.array([], dtype=int)
+    missing_cols = [cols[int(i)] for i in missing_idx]
+    out_cols = cols + [f"{c}__missing" for c in missing_cols]
+    if missing_idx.size:
+        train_mat = np.hstack([arr_train.astype(np.float32, copy=False), mask_train[:, missing_idx].astype(np.float32, copy=False)])
+        apply_mat = np.hstack([arr_apply.astype(np.float32, copy=False), mask_apply[:, missing_idx].astype(np.float32, copy=False)])
+    else:
+        train_mat = arr_train.astype(np.float32, copy=False)
+        apply_mat = arr_apply.astype(np.float32, copy=False)
+    X_train = pd.DataFrame(train_mat, index=train_df.index, columns=out_cols)
+    X_apply = pd.DataFrame(apply_mat, index=apply_df.index, columns=out_cols)
+    return X_train, X_apply, impute_values, missing_cols
 
 
 def transform_feature_matrix(
     apply_df: pd.DataFrame, feature_cols: Sequence[str],
     impute_values: Dict[str, float], missing_flag_cols: Sequence[str],
 ) -> pd.DataFrame:
-    X_apply   = apply_df.reindex(columns=feature_cols).apply(pd.to_numeric, errors="coerce")
-    mask_apply = X_apply.isna().copy()
-    for c in feature_cols:
-        X_apply[c] = X_apply[c].fillna(impute_values.get(c, 0.0))
-    for c in missing_flag_cols:
-        X_apply[f"{c}__missing"] = mask_apply[c].astype(float) if c in mask_apply.columns else 0.0
-    return X_apply.astype(np.float32)
+    import numpy as np
+    import pandas as pd
+
+    cols = list(feature_cols)
+    arr_apply = _to_float64_matrix(apply_df, cols)
+    mask_apply = np.isnan(arr_apply)
+    fill_vec = np.array([impute_values.get(c, 0.0) for c in cols], dtype=np.float64)
+    r_ap, c_ap = np.where(mask_apply)
+    if r_ap.size:
+        arr_apply[r_ap, c_ap] = fill_vec[c_ap]
+    flag_cols = list(missing_flag_cols)
+    if flag_cols:
+        col_pos = {c: i for i, c in enumerate(cols)}
+        flag_mat = np.zeros((len(apply_df), len(flag_cols)), dtype=np.float32)
+        for j, c in enumerate(flag_cols):
+            pos = col_pos.get(c)
+            if pos is not None:
+                flag_mat[:, j] = mask_apply[:, pos].astype(np.float32, copy=False)
+        out_mat = np.hstack([arr_apply.astype(np.float32, copy=False), flag_mat])
+        out_cols = cols + [f"{c}__missing" for c in flag_cols]
+    else:
+        out_mat = arr_apply.astype(np.float32, copy=False)
+        out_cols = cols
+    return pd.DataFrame(out_mat, index=apply_df.index, columns=out_cols)

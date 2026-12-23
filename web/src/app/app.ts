@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender, effect, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { SwUpdateService } from './services/sw-update.service';
 import { FirstRunService } from './services/first-run.service';
+import { InstallPromptService } from './services/install-prompt.service';
 import { ConsentDialogComponent } from './components/consent-dialog/consent-dialog.component';
 import { OnboardingTutorialComponent } from './components/onboarding-tutorial/onboarding-tutorial.component';
 
@@ -18,6 +19,7 @@ import { OnboardingTutorialComponent } from './components/onboarding-tutorial/on
 export class App implements OnInit {
   private readonly swUpdate = inject(SwUpdateService);
   private readonly firstRun = inject(FirstRunService);
+  private readonly installPrompt = inject(InstallPromptService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -26,6 +28,10 @@ export class App implements OnInit {
   private tutorialDialogOpen = false;
 
   constructor() {
+    afterNextRender(() => {
+      (window as Window & { __rvtAppReady?: () => void }).__rvtAppReady?.();
+    });
+
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
     });

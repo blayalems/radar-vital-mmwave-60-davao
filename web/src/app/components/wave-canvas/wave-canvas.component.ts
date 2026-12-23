@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ChartAnnotation } from '../../models/rvt.models';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
 import { StateService } from '../../services/state.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 
 @Component({
   selector: 'wave-canvas',
@@ -51,6 +52,7 @@ import { StateService } from '../../services/state.service';
 export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
   private readonly state = inject(StateService);
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
 
   // Inputs
   data = input<number[]>([]);
@@ -181,6 +183,7 @@ export class WaveCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveToken(canvas: HTMLCanvasElement, token: string, fallback: string): string {
+    if (this.themeTokens) return this.themeTokens.getToken(token, fallback);
     if (typeof getComputedStyle === 'undefined') return fallback;
     return getComputedStyle(canvas).getPropertyValue(token).trim() || fallback;
   }

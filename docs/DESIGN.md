@@ -1,4 +1,4 @@
-# Radar Vital Design Specification (`v16.10.1`)
+# Radar Vital Design Specification (`v16.10.2`)
 
 This document is the canonical positive and negative UI/UX design specification for the Radar Vital 60 GHz mmWave clinical monitoring dashboard (`web/src/`). All tokens, palettes, radii, typography rules, motion budgets, and anti-slop constraints defined here are backed by [`web/src/styles/rvt-redesign-tokens.css`](../web/src/styles/rvt-redesign-tokens.css), [`web/src/styles.scss`](../web/src/styles.scss), and [`scripts/check-contrast-tokens.mjs`](../scripts/check-contrast-tokens.mjs).
 

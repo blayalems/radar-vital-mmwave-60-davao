@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, AfterViewInit, OnDestroy, effect, inject, input } from '@angular/core';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
 import { StateService } from '../../services/state.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 
 @Component({
   selector: 'overview-sparkline',
@@ -16,6 +17,7 @@ import { StateService } from '../../services/state.service';
 export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
   private readonly state = inject(StateService, { optional: true });
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
 
   // Inputs
   data = input<number[]>([]);
@@ -146,7 +148,11 @@ export class OverviewSparklineComponent implements AfterViewInit, OnDestroy {
   private resolveColor(raw: string): string {
     const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(raw.trim());
     if (!match) return raw;
+    const fallback = match[2] || '#36618e';
+    if (this.themeTokens) {
+      return this.themeTokens.getToken(match[1], fallback);
+    }
     const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim();
-    return resolved || match[2] || '#36618e';
+    return resolved || fallback;
   }
 }

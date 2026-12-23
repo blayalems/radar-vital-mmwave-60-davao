@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+import math
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-from sklearn.metrics import mean_absolute_error, mean_squared_error
+if TYPE_CHECKING:
+    import numpy as np
+    import pandas as pd
 
 from rvt_trainer.constants import (
     BLE_PI_QUALITY_THRESHOLD,
@@ -36,7 +34,15 @@ from rvt_trainer.features import feature_schema_hash
 from rvt_trainer.transport.serial import _is_supported_radar_contract_length
 
 
+def _pyplot():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    return plt
+
+
 def safe_corr(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    import numpy as np
     if len(y_true) < 2:
         return float("nan")
     if np.std(y_true) < 1e-9 or np.std(y_pred) < 1e-9:
@@ -45,6 +51,7 @@ def safe_corr(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 
 
 def lins_ccc(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    import numpy as np
     if len(y_true) < 2:
         return float("nan")
     mean_t, mean_p = np.mean(y_true), np.mean(y_pred)
@@ -68,6 +75,7 @@ def longest_false_run(mask: np.ndarray) -> int:
 
 
 def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, target: str) -> Dict[str, Any]:
+    import numpy as np
     if len(y_true) == 0:
         return {
             "n": 0, "rmse": float("nan"), "mae": float("nan"), "bias": float("nan"),
@@ -82,8 +90,8 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, target: str) -> Dict
     sd_err  = float(np.std(err, ddof=1)) if len(err) > 1 else float("nan")
     return {
         "n":              int(len(y_true)),
-        "rmse":           float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "mae":            float(mean_absolute_error(y_true, y_pred)),
+        "rmse":           float(np.sqrt(np.mean(err ** 2))),
+        "mae":            float(np.mean(abs_err)),
         "bias":           bias,
         "r":              safe_corr(y_true, y_pred),
         "ccc":            lins_ccc(y_true, y_pred),
@@ -96,6 +104,7 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, target: str) -> Dict
 
 
 def _dynamic_range_gate(y_pred: np.ndarray, *, min_std: float, min_unique: int = 3) -> Dict[str, Any]:
+    import numpy as np
     if len(y_pred) == 0:
         return {"passed": False, "std": float("nan"), "unique_count": 0}
     arr = np.asarray(y_pred, dtype=float)
@@ -109,6 +118,7 @@ def _dynamic_range_gate(y_pred: np.ndarray, *, min_std: float, min_unique: int =
 
 
 def _confidently_wrong_curve(y_true: np.ndarray, y_pred: np.ndarray, target: str) -> Dict[str, float]:
+    import numpy as np
     thresholds = (5.0, 10.0, 15.0) if target == "hr" else (2.0, 4.0, 6.0)
     if len(y_true) == 0:
         return {f"abs_err_gt_{thr:g}": float("nan") for thr in thresholds}
@@ -117,6 +127,7 @@ def _confidently_wrong_curve(y_true: np.ndarray, y_pred: np.ndarray, target: str
 
 
 def _evaluability_block(y_true: np.ndarray, y_pred: np.ndarray, target: str, dyn_gate: Dict[str, Any]) -> Dict[str, object]:
+    import numpy as np
     min_n = 15 if target == "hr" else 30
     preferred_n = 30
     ref = np.asarray(y_true, dtype=float)
@@ -146,6 +157,8 @@ def _evaluability_block(y_true: np.ndarray, y_pred: np.ndarray, target: str, dyn
 
 
 def validity_masks(df: pd.DataFrame) -> pd.DataFrame:
+    import numpy as np
+    import pandas as pd
     df = df.copy()
 
     def _pick(col_last: str, col_mean: str, default=np.nan) -> pd.Series:
@@ -249,6 +262,7 @@ def finite_pair_mask(df: pd.DataFrame, true_col: str, pred_col: str) -> np.ndarr
 
 
 def baseline_summary(df: pd.DataFrame, target: str) -> Dict[str, Any]:
+    import numpy as np
     pred_col_valid = f"reported_{target}_mean"
     pred_col_all = f"reported_{target}_all_mean" if f"reported_{target}_all_mean" in df.columns else pred_col_valid
     ref_col = f"ref_{target}"
@@ -311,6 +325,7 @@ def baseline_summary(df: pd.DataFrame, target: str) -> Dict[str, Any]:
 
 
 def compute_hr_bias_estimate(df: pd.DataFrame, raw_candidates: Optional[Sequence[str]] = None, series_label: str = "raw_hr") -> Dict[str, object]:
+    import pandas as pd
     raw_candidates = list(raw_candidates or ["raw_hr_nonzero_mean", "raw_hr_mean"])
     raw_col = next((c for c in raw_candidates if c in df.columns), None)
     raw = safe_series(df, raw_col) if raw_col else pd.Series(dtype=float)
@@ -372,6 +387,7 @@ def compute_raw_hr_bias_estimate(df: pd.DataFrame) -> Dict[str, object]:
 
 
 def compute_raw_hr_sumfreq_error_estimate(df: pd.DataFrame) -> Dict[str, float]:
+    import pandas as pd
     raw_col = "raw_hr_mean" if "raw_hr_mean" in df.columns else None
     if "raw_hr_nonzero_mean" in df.columns:
         raw_col = "raw_hr_nonzero_mean"
@@ -395,6 +411,7 @@ def compute_raw_hr_sumfreq_error_estimate(df: pd.DataFrame) -> Dict[str, float]:
 
 
 def model_summary(df: pd.DataFrame, target: str) -> Dict[str, Any]:
+    import numpy as np
     pred_col  = f"pred_{target}"
     ref_col   = f"ref_{target}"
     valid_col = f"{target}_valid_for_eval"
@@ -428,11 +445,12 @@ def print_metric_block(label: str, metrics: Mapping[str, Any]):
     print(f"  within tol   | {vo['within_tol_pct']:.1f}%")
     print(f"  coverage     | aligned-valid={metrics.get('coverage_pct', float('nan')):.1f}% | pipeline={metrics.get('pipeline_coverage_pct', float('nan')):.1f}%")
     cpr = float(metrics.get('coverage_penalized_rmse', float('nan')))
-    print(f"  cov-pen RMSE | {cpr:.2f}" if np.isfinite(cpr) else "  cov-pen RMSE | nan")
+    print(f"  cov-pen RMSE | {cpr:.2f}" if math.isfinite(cpr) else "  cov-pen RMSE | nan")
     print(f"  longest drop | {metrics['longest_invalid_run_s']} s")
 
 
 def maybe_plot_timeseries(df, target, out_path, pred_col=None, enabled=True):
+    plt = _pyplot()
     if not enabled:
         return
     ref_col  = f"ref_{target}"
@@ -452,6 +470,8 @@ def maybe_plot_timeseries(df, target, out_path, pred_col=None, enabled=True):
 
 
 def maybe_plot_phase_signals(df, out_path, enabled=True):
+    import pandas as pd
+    plt = _pyplot()
     if not enabled or "timestamp_s" not in df.columns:
         return
     phase_cols = [c for c in ["heart_phase", "breath_phase", "heart_phase_stabilized", "breath_phase_stabilized"] if c in df.columns]
@@ -472,6 +492,8 @@ def maybe_plot_phase_signals(df, out_path, enabled=True):
 
 
 def maybe_plot_bland_altman(y_true, y_pred, title, out_path, enabled=True, annotate=False):
+    import numpy as np
+    plt = _pyplot()
     if not enabled or len(y_true) == 0:
         return
     mean = (y_true + y_pred) / 2.0
@@ -501,6 +523,7 @@ def maybe_plot_bland_altman(y_true, y_pred, title, out_path, enabled=True, annot
 
 
 def save_feature_importance(model, feature_names, out_path):
+    import pandas as pd
     imp = pd.DataFrame({"feature": list(feature_names),
                         "importance": model.feature_importances_}
                        ).sort_values("importance", ascending=False)
@@ -508,6 +531,7 @@ def save_feature_importance(model, feature_names, out_path):
 
 
 def get_valid_pair_arrays(df, target, pred_col, valid_only=True):
+    import numpy as np
     ref_col   = f"ref_{target}"
     pair_mask = finite_pair_mask(df, ref_col, pred_col)
     if valid_only:
@@ -926,7 +950,7 @@ def _build_ml_readiness_verdict(analyse_summary, **kwargs) -> Dict[str, object]:
     # (distilled_rows_pct_of_raw), which protocol-normally sits near 33% and
     # made the reference gate fail every session.
     coverage = _to_num(ble.get("coverage_pct"), float("nan"))
-    if not np.isfinite(coverage):
+    if not math.isfinite(coverage):
         coverage = _to_num(ble.get("distilled_rows_pct_of_raw"), float("nan"))
     pi = _to_num(ble.get("pi_median"), float("nan"))
     categories: List[Dict[str, str]] = []
@@ -1028,13 +1052,13 @@ def _build_ml_readiness_verdict(analyse_summary, **kwargs) -> Dict[str, object]:
         limitation_kind = limitation_kind or "duration"
         next_action = "run a longer session"
         add_cat("duration", "Session duration", "warn", "Secondary gate deferred the session because it is too short to judge", "Collect a longer capture before training.")
-    elif bool(gate.get("passed")) and (not np.isfinite(coverage) or coverage >= ML_READY_MIN_BLE_COVERAGE_PCT):
+    elif bool(gate.get("passed")) and (not math.isfinite(coverage) or coverage >= ML_READY_MIN_BLE_COVERAGE_PCT):
         pass
     elif bool(gate.get("passed")):
         signal_verdict = "degraded_signal"
         training_verdict = "degraded_signal"
 
-    if np.isfinite(pqi) and pqi < 50.0:
+    if math.isfinite(pqi) and pqi < 50.0:
         signal_verdict = "degraded_signal"
         training_verdict = "degraded_signal"
         readiness_kind = "degraded_signal" if readiness_kind == "not_ready" else readiness_kind
@@ -1042,7 +1066,7 @@ def _build_ml_readiness_verdict(analyse_summary, **kwargs) -> Dict[str, object]:
         next_action = "still subject, closer range, check radar placement"
         add_cat("hygiene", "Radar signal hygiene", "fail", f"PQI lock {pqi:.1f}% is low", "Keep subject still, check radar placement and range.")
 
-    if (np.isfinite(coverage) and coverage < ML_READY_MIN_BLE_COVERAGE_PCT) or (np.isfinite(pi) and pi < BLE_PI_QUALITY_THRESHOLD):
+    if (math.isfinite(coverage) and coverage < ML_READY_MIN_BLE_COVERAGE_PCT) or (math.isfinite(pi) and pi < BLE_PI_QUALITY_THRESHOLD):
         reference_verdict = "degraded_signal"
         training_verdict = "degraded_signal" if training_verdict not in {"deferred", "firmware_rejected"} else training_verdict
         if readiness_kind == "not_ready":
@@ -1071,8 +1095,8 @@ def _build_ml_readiness_verdict(analyse_summary, **kwargs) -> Dict[str, object]:
         next_action = "record with RR spec-friendly setup"
         add_cat("physiology", "Harmonic contamination", "fail", "RR harmonic contamination dominates", "Record with a more RR-friendly setup.")
 
-    if readiness_kind not in {"conditional", "deferred"} and bool(gate.get("passed")) and (not np.isfinite(coverage) or coverage >= ML_READY_MIN_BLE_COVERAGE_PCT) and schema_verdict in {"ok", "provenance_warning"}:
-        if np.isfinite(hr_cov) and hr_cov >= ML_READY_MIN_HR_COVERAGE_PCT and np.isfinite(hr_mae) and hr_mae < ML_READY_MIN_HR_MAE_BPM and np.isfinite(hr_bias) and abs(hr_bias) < ML_READY_MIN_HR_BIAS_BPM and np.isfinite(rr_cov) and rr_cov >= ML_READY_MIN_RR_COVERAGE_PCT and np.isfinite(rr_mae) and rr_mae < ML_READY_MIN_RR_MAE_BPM and schema_verdict != "firmware_rejected":
+    if readiness_kind not in {"conditional", "deferred"} and bool(gate.get("passed")) and (not math.isfinite(coverage) or coverage >= ML_READY_MIN_BLE_COVERAGE_PCT) and schema_verdict in {"ok", "provenance_warning"}:
+        if math.isfinite(hr_cov) and hr_cov >= ML_READY_MIN_HR_COVERAGE_PCT and math.isfinite(hr_mae) and hr_mae < ML_READY_MIN_HR_MAE_BPM and math.isfinite(hr_bias) and abs(hr_bias) < ML_READY_MIN_HR_BIAS_BPM and math.isfinite(rr_cov) and rr_cov >= ML_READY_MIN_RR_COVERAGE_PCT and math.isfinite(rr_mae) and rr_mae < ML_READY_MIN_RR_MAE_BPM and schema_verdict != "firmware_rejected":
             training_verdict = "ready"
             limitation_kind = None
             next_action = "ship"
@@ -1093,7 +1117,7 @@ def _build_ml_readiness_verdict(analyse_summary, **kwargs) -> Dict[str, object]:
                 "next_action": next_action,
             }
 
-    if not np.isfinite(hr_cov) or hr_cov < ML_READY_MIN_HR_COVERAGE_PCT or not np.isfinite(hr_mae) or hr_mae >= ML_READY_MIN_HR_MAE_BPM or not np.isfinite(rr_cov) or rr_cov < ML_READY_MIN_RR_COVERAGE_PCT:
+    if not math.isfinite(hr_cov) or hr_cov < ML_READY_MIN_HR_COVERAGE_PCT or not math.isfinite(hr_mae) or hr_mae >= ML_READY_MIN_HR_MAE_BPM or not math.isfinite(rr_cov) or rr_cov < ML_READY_MIN_RR_COVERAGE_PCT:
         signal_verdict = "degraded_signal"
         training_verdict = "degraded_signal" if training_verdict not in {"deferred", "firmware_rejected"} else training_verdict
         if readiness_kind == "not_ready":
@@ -1141,6 +1165,8 @@ def _coverage_penalized_hr_gate(
     min_duration_s: float = SECONDARY_GATE_MIN_DURATION_S,
     min_pairs: int = SECONDARY_GATE_MIN_PAIRS,
 ) -> Dict[str, object]:
+    import numpy as np
+    import pandas as pd
     empty = {
         "passed": False,
         "status": "NO_VALID_BURST",

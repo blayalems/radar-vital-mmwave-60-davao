@@ -25,6 +25,7 @@ import { UndoService } from '../../services/undo.service';
 import { AnnotationService } from '../../services/annotation.service';
 import { ServerLifecycleService } from '../../services/server-lifecycle.service';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 import { ChartAnnotation, SnapshotRecord } from '../../models/rvt.models';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { describePlacementZone } from '../home/placement-zone';
@@ -103,6 +104,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly undoService = inject(UndoService);
   protected readonly annotationService = inject(AnnotationService);
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
 
   protected readonly Math = Math;
   protected readonly NaN = Number.NaN;
@@ -1795,6 +1797,7 @@ export class LiveComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private canvasToken(canvas: HTMLCanvasElement, token: string, fallback: string): string {
+    if (this.themeTokens) return this.themeTokens.getToken(token, fallback);
     if (typeof getComputedStyle === 'undefined') return fallback;
     return getComputedStyle(canvas).getPropertyValue(token).trim() || fallback;
   }

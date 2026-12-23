@@ -9,14 +9,28 @@ functions under its historical names for compatibility.
 from __future__ import annotations
 
 import json
+import math
 import os
 import stat
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import numpy as np
+
+def _coerce_numeric_scalar(value: Any) -> Any:
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, int):
+        return value
+    np = sys.modules.get("numpy")
+    if np is not None:
+        if isinstance(value, np.floating):
+            return float(value) if math.isfinite(float(value)) else None
+        if isinstance(value, np.integer):
+            return int(value)
+    return value
 
 
 def nan_safe(obj: Any) -> Any:
@@ -33,11 +47,7 @@ def nan_safe(obj: Any) -> Any:
         return [nan_safe(value) for value in obj]
     if isinstance(obj, tuple):
         return [nan_safe(value) for value in obj]
-    if isinstance(obj, (np.floating, float)):
-        return float(obj) if np.isfinite(obj) else None
-    if isinstance(obj, (np.integer, int)):
-        return int(obj)
-    return obj
+    return _coerce_numeric_scalar(obj)
 
 
 def atomic_write_json(obj: Dict[str, Any], path: str) -> None:
@@ -89,11 +99,7 @@ def json_safe_response(obj: Any) -> bytes:
             return {key: clean(item) for key, item in value.items()}
         if isinstance(value, (list, tuple)):
             return [clean(item) for item in value]
-        if isinstance(value, (np.floating, float)):
-            return float(value) if np.isfinite(value) else None
-        if isinstance(value, (np.integer, int)):
-            return int(value)
-        return value
+        return _coerce_numeric_scalar(value)
 
     return json.dumps(
         clean(obj),

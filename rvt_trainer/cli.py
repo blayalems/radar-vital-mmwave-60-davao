@@ -16,7 +16,6 @@ from rvt_trainer.api.common import (
     nan_safe,
     read_json_if_exists as _read_json_if_exists,
 )
-from rvt_trainer.api.server import _start_control_server, cmd_serve
 from rvt_trainer.constants import (
     CONTROL_API_SCHEMA_VERSION,
     DEFAULT_BLE_ADDRESS,
@@ -32,17 +31,39 @@ from rvt_trainer.constants import (
     _yellow,
     write_text_report,
 )
-from rvt_trainer.modeling import (
-    cmd_align,
-    cmd_analyse,
-    cmd_compare,
-    cmd_predict,
-    cmd_sweep,
-    cmd_train,
-)
-from rvt_trainer.session.commands import cmd_dashboard, cmd_session
-from rvt_trainer.transport.ble import cmd_ble_analyse_raw, cmd_ble_reflog
-from rvt_trainer.transport.serial import cmd_flash, cmd_log, cmd_reflog
+
+
+def _lazy_cmd(module_name: str, attr_name: str):
+    def _runner(args):
+        import importlib
+
+        fn = getattr(importlib.import_module(module_name), attr_name)
+        return fn(args)
+
+    _runner.__name__ = attr_name
+    return _runner
+
+
+def _start_control_server(args):
+    from rvt_trainer.api.server import _start_control_server as _impl
+
+    return _impl(args)
+
+
+cmd_serve = _lazy_cmd("rvt_trainer.api.server", "cmd_serve")
+cmd_align = _lazy_cmd("rvt_trainer.modeling", "cmd_align")
+cmd_analyse = _lazy_cmd("rvt_trainer.modeling", "cmd_analyse")
+cmd_compare = _lazy_cmd("rvt_trainer.modeling", "cmd_compare")
+cmd_predict = _lazy_cmd("rvt_trainer.modeling", "cmd_predict")
+cmd_sweep = _lazy_cmd("rvt_trainer.modeling", "cmd_sweep")
+cmd_train = _lazy_cmd("rvt_trainer.modeling", "cmd_train")
+cmd_dashboard = _lazy_cmd("rvt_trainer.session.commands", "cmd_dashboard")
+cmd_session = _lazy_cmd("rvt_trainer.session.commands", "cmd_session")
+cmd_ble_analyse_raw = _lazy_cmd("rvt_trainer.transport.ble", "cmd_ble_analyse_raw")
+cmd_ble_reflog = _lazy_cmd("rvt_trainer.transport.ble", "cmd_ble_reflog")
+cmd_flash = _lazy_cmd("rvt_trainer.transport.serial", "cmd_flash")
+cmd_log = _lazy_cmd("rvt_trainer.transport.serial", "cmd_log")
+cmd_reflog = _lazy_cmd("rvt_trainer.transport.serial", "cmd_reflog")
 
 _QUICKSTART_TEXT = """
 +==================================================================+

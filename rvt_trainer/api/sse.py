@@ -27,6 +27,7 @@ def handle_sse_subscription(handler, session_id_hint: Optional[str] = None):
         handler._send_json(404, {"ok": False, "error": {"code": "SSE_DISABLED", "message": "SSE is disabled by feature flag"}})
         return
 
+    handler.close_connection = True
     handler.send_response(200)
     handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
     handler.send_header("Cache-Control", "no-cache")

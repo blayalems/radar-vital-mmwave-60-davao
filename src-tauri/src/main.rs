@@ -5,7 +5,7 @@ use std::{
     fs::{create_dir_all, OpenOptions},
     io::Write,
     net::TcpListener,
-    sync::Mutex,
+    sync::{Mutex, OnceLock},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -247,7 +247,7 @@ fn ensure_lan_port_available() -> Result<(), String> {
             }
             Err(error) => {
                 last_error = Some(error);
-                thread::sleep(Duration::from_millis(200));
+                thread::sleep(Duration::from_millis(50));
             }
         }
     }
@@ -308,11 +308,34 @@ fn terminate_process_tree(pid: u32) {
 #[cfg(not(target_os = "windows"))]
 fn terminate_process_tree(_pid: u32) {}
 
+fn shared_health_client() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .timeout(Duration::from_millis(800))
+                .build()
+                .map_err(|error| error.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+fn shared_http_client() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .timeout(Duration::from_secs(15))
+                .build()
+                .map_err(|error| error.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 async fn wait_for_trainer_health(origin: &str, timeout_s: u64) -> Result<(), String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(800))
-        .build()
-        .map_err(|error| error.to_string())?;
+    let client = shared_health_client()?;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_s);
     let health_url = format!("{origin}/api/health");
     loop {
@@ -321,7 +344,7 @@ async fn wait_for_trainer_health(origin: &str, timeout_s: u64) -> Result<(), Str
             _ if tokio::time::Instant::now() >= deadline => {
                 return Err(format!("Bundled trainer did not answer /api/health within {timeout_s} seconds."));
             }
-            _ => tokio::time::sleep(Duration::from_millis(400)).await,
+            _ => tokio::time::sleep(Duration::from_millis(25)).await,
         }
     }
 }
@@ -353,7 +376,7 @@ async fn ensure_local_trainer_ready(state: &State<'_, NativeState>, origin: &str
 async fn perform_request(request: &NativeRequest, paired_origin: Option<&str>) -> Result<reqwest::Response, String> {
     let url = target_url(request, paired_origin)?;
     let method = reqwest::Method::from_bytes(request.method.as_bytes()).map_err(|_| "Invalid HTTP method.".to_string())?;
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().map_err(|error| error.to_string())?;
+    let client = shared_http_client()?;
     let mut outgoing = client.request(method, url);
     for (name, value) in &request.headers {
         outgoing = outgoing.header(name, value);

@@ -14,6 +14,7 @@ async function leaveActiveSessionIfPrompted(page: Page): Promise<void> {
 
 async function waitForUnlockedShell(page: Page): Promise<void> {
   await page.locator('#rvtLoadingOverlay').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+  await page.locator('app-layout').waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   const overlay = page.locator('section.idle-lock-overlay');
   let createdProfile = false;
   for (let attempt = 0; attempt < 2 && await overlay.isVisible({ timeout: 1000 }).catch(() => false); attempt++) {
@@ -366,6 +367,7 @@ test.describe('Dashboard smoke', () => {
     await page.evaluate(() => localStorage.setItem('rvt-theme', 'night'));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+    await waitForUnlockedShell(page);
 
     await page.keyboard.press('Control+K');
     await expect(page.getByRole('dialog')).toContainText('Command Palette');

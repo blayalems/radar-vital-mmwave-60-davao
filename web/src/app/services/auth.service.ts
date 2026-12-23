@@ -82,7 +82,9 @@ export class AuthService {
           this.isLocked.set(false);
           this.bootstrapping.set(false);
           this.notifyAuthenticated();
-          await this.api.detectControlMode();
+          if (!(this.state.ctlOn() && this.state.ctlStatus()?.ok === true && !this.state.ctlStatus()?.reason)) {
+            await this.api.detectControlMode();
+          }
         } else {
           this.clearLocalSession();
         }

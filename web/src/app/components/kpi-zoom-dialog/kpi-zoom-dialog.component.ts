@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { StateService } from '../../services/state.service';
 import { ChartRenderSchedulerService } from '../../services/chart-render-scheduler.service';
+import { ThemeTokenCacheService } from '../../services/theme-token-cache.service';
 
 export interface KpiZoomDialogData {
   metric: 'hr' | 'rr' | 'fps' | 'dist';
@@ -215,6 +216,7 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
   readonly dialogRef = inject(MatDialogRef<KpiZoomDialogComponent>);
   private readonly state = inject(StateService);
   private readonly renderScheduler = inject(ChartRenderSchedulerService);
+  private readonly themeTokens = inject(ThemeTokenCacheService, { optional: true });
 
   @ViewChild('zoomCanvas', { static: false }) zoomCanvas!: ElementRef<HTMLCanvasElement>;
   private resizeObserver: ResizeObserver | null = null;
@@ -380,11 +382,14 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     const diff = Math.max(1, maxV - minV);
 
     // Draw Grid Lines
-    const rootStyle = getComputedStyle(canvas);
-    const outlineColor = rootStyle.getPropertyValue('--md-sys-color-outline-variant').trim() || '#d3dfec';
-    const labelColor = rootStyle.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#4d5e74';
-    const errorColor = rootStyle.getPropertyValue('--md-sys-color-error').trim() || '#ba1a1a';
-    const uiFont = rootStyle.getPropertyValue('--rvt-ui-font').trim() || 'system-ui, sans-serif';
+    const readToken = (token: string, fallback: string): string =>
+      this.themeTokens
+        ? this.themeTokens.getToken(token, fallback)
+        : (getComputedStyle(canvas).getPropertyValue(token).trim() || fallback);
+    const outlineColor = readToken('--md-sys-color-outline-variant', '#d3dfec');
+    const labelColor = readToken('--md-sys-color-on-surface-variant', '#4d5e74');
+    const errorColor = readToken('--md-sys-color-error', '#ba1a1a');
+    const uiFont = readToken('--rvt-ui-font', 'system-ui, sans-serif');
     ctx.strokeStyle = outlineColor;
     ctx.fillStyle = labelColor;
     ctx.font = `10px ${uiFont}`;
@@ -427,7 +432,7 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     }
 
     // Draw Main Trend Curve (breaking cleanly across NaN / <=0 dropouts)
-    ctx.strokeStyle = this.resolveColor(this.data.color, rootStyle);
+    ctx.strokeStyle = this.resolveColor(this.data.color, canvas);
     ctx.lineWidth = 3.5;
     ctx.beginPath();
 
@@ -451,10 +456,14 @@ export class KpiZoomDialogComponent implements AfterViewInit, OnDestroy {
     ctx.stroke();
   }
 
-  private resolveColor(raw: string, rootStyle: CSSStyleDeclaration): string {
+  private resolveColor(raw: string, canvas: HTMLCanvasElement): string {
     const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(raw.trim());
     if (!match) return raw;
-    const resolved = rootStyle.getPropertyValue(match[1]).trim();
-    return resolved || match[2] || '#36618e';
+    const fallback = match[2] || '#36618e';
+    if (this.themeTokens) {
+      return this.themeTokens.getToken(match[1], fallback);
+    }
+    const resolved = getComputedStyle(canvas).getPropertyValue(match[1]).trim();
+    return resolved || fallback;
   }
 }

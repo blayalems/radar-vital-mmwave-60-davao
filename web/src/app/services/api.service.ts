@@ -91,6 +91,15 @@ export class ApiService {
 
   private readonly API_BASE_KEY = API_BASE_KEY;
   private readonly TOKEN_KEY = TOKEN_KEY;
+  private readonly inFlightGets = new Map<string, Promise<unknown>>();
+  private readonly coalescedGetPaths = new Set([
+    '/api/status',
+    '/api/defaults',
+    '/api/version',
+    '/api/study/protocol',
+    '/api/study/objectives',
+    '/api/subject-profiles'
+  ]);
   private connectionAttempt = 0;
   private readonly initialization: Promise<void>;
 
@@ -264,64 +273,84 @@ export class ApiService {
     const trustedTarget = isTrustedTrainerApiTarget(path, base);
     const method = String(init?.method || 'GET').toUpperCase();
 
-    const cap = (window as Window & { Capacitor?: CapacitorBridge }).Capacitor;
-    const nativeHttp = cap?.Plugins?.CapacitorHttp || cap?.Plugins?.Http;
-    if (cap?.isNativePlatform?.() && nativeHttp?.request) {
+    const pathname = path.split('?', 1)[0];
+    const tok = this.authToken();
+    const canCoalesce = method === 'GET' && !init?.body && !init?.signal && this.coalescedGetPaths.has(pathname);
+    const coalesceKey = canCoalesce ? `${target}|${trustedTarget ? tok : ''}|${bypassSandbox ? '1' : '0'}` : '';
+    if (canCoalesce) {
+      const inFlight = this.inFlightGets.get(coalesceKey);
+      if (inFlight) return inFlight as Promise<T>;
+    }
+
+    const execute = async (): Promise<T> => {
+      const cap = (window as Window & { Capacitor?: CapacitorBridge }).Capacitor;
+      const nativeHttp = cap?.Plugins?.CapacitorHttp || cap?.Plugins?.Http;
+      if (cap?.isNativePlatform?.() && nativeHttp?.request) {
+        try {
+          const headers = new Headers(init?.headers || {});
+          if (trustedTarget && tok && !headers.get('X-RVT-Auth')) {
+            headers.set('X-RVT-Auth', tok);
+          } else if (!trustedTarget) {
+            headers.delete('X-RVT-Auth');
+            headers.delete('Authorization');
+          }
+          const headerObj: Record<string, string> = {};
+          headers.forEach((v, k) => { headerObj[k] = v; });
+
+          const resp = await this.withTimeout(nativeHttp.request({
+            url: target,
+            method,
+            headers: headerObj,
+            data: init?.body
+          }), timeoutMs, 'Request timeout');
+
+          const status = Number(resp.status || 0);
+          const data = resp.data;
+          if (status < 200 || status >= 300) {
+            const details = this.errorDetails(data, `HTTP ${status}`);
+            throw new ApiRequestError(details.message, status, details.code);
+          }
+          return (typeof data === 'string' ? JSON.parse(data || '{}') : data) as T;
+        } catch (err) {
+          console.warn('Native request failed', err);
+          throw err;
+        }
+      }
+
       try {
-        const headers = new Headers(init?.headers || {});
-        const tok = this.authToken();
-        if (trustedTarget && tok && !headers.get('X-RVT-Auth')) {
-          headers.set('X-RVT-Auth', tok);
+        let httpHeaders = new HttpHeaders(init?.headers as any || {});
+        if (trustedTarget && tok && !httpHeaders.get('X-RVT-Auth')) {
+          httpHeaders = httpHeaders.set('X-RVT-Auth', tok);
         } else if (!trustedTarget) {
-          headers.delete('X-RVT-Auth');
-          headers.delete('Authorization');
+          httpHeaders = httpHeaders.delete('X-RVT-Auth').delete('Authorization');
         }
-        const headerObj: Record<string, string> = {};
-        headers.forEach((v, k) => { headerObj[k] = v; });
-
-        const resp = await this.withTimeout(nativeHttp.request({
-          url: target,
-          method,
-          headers: headerObj,
-          data: init?.body
-        }), timeoutMs, 'Request timeout');
-
-        const status = Number(resp.status || 0);
-        const data = resp.data;
-        if (status < 200 || status >= 300) {
-          const details = this.errorDetails(data, `HTTP ${status}`);
-          throw new ApiRequestError(details.message, status, details.code);
+        const body = init?.body;
+        const response = this.http.request<T>(method, target, {
+          body,
+          headers: httpHeaders,
+          responseType: 'json',
+          observe: 'body'
+        });
+        return await this.observableWithTimeout(response, timeoutMs, 'Request timeout');
+      } catch (err: any) {
+        if (err && typeof err === 'object' && 'status' in err) {
+          const details = this.errorDetails(err.error, `HTTP ${err.status}`);
+          throw new ApiRequestError(details.message, Number(err.status || 0), details.code);
         }
-        return (typeof data === 'string' ? JSON.parse(data || '{}') : data) as T;
-      } catch (err) {
-        console.warn('Native request failed', err);
-        throw err;
+        throw new Error(err.message || 'HTTP Request failed');
       }
-    }
+    };
 
-    try {
-      let httpHeaders = new HttpHeaders(init?.headers as any || {});
-      const tok = this.authToken();
-      if (trustedTarget && tok && !httpHeaders.get('X-RVT-Auth')) {
-        httpHeaders = httpHeaders.set('X-RVT-Auth', tok);
-      } else if (!trustedTarget) {
-        httpHeaders = httpHeaders.delete('X-RVT-Auth').delete('Authorization');
-      }
-      const body = init?.body;
-      const response = this.http.request<T>(method, target, {
-        body,
-        headers: httpHeaders,
-        responseType: 'json',
-        observe: 'body'
-      });
-      return await this.observableWithTimeout(response, timeoutMs, 'Request timeout');
-    } catch (err: any) {
-      if (err && typeof err === 'object' && 'status' in err) {
-        const details = this.errorDetails(err.error, `HTTP ${err.status}`);
-        throw new ApiRequestError(details.message, Number(err.status || 0), details.code);
-      }
-      throw new Error(err.message || 'HTTP Request failed');
+    const promise = execute();
+    if (canCoalesce) {
+      this.inFlightGets.set(coalesceKey, promise);
+      void promise.finally(() => {
+        if (this.inFlightGets.get(coalesceKey) === promise) {
+          this.inFlightGets.delete(coalesceKey);
+        }
+      }).catch(() => {});
     }
+    return promise;
   }
 
   async download(path: string, filename: string): Promise<void> {

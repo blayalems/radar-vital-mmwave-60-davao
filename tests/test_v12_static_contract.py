@@ -100,7 +100,8 @@ def test_service_worker_contract():
     assert "cacheRefreshRequest = null" in sw
     assert "const shell = await fetch(cacheRefreshRequest)" in sw
     assert "NAVIGATION_MONOLITH_KEY" in sw
-    assert "DASHBOARD\n    ));" in sw
+    assert "DASHBOARD,\n      event\n    ));" in sw
+    assert "event.waitUntil(refreshTask)" in sw
     assert "Pairing/support pages are network-only" in sw
     assert "/api/session/current/live_dashboard.json" in sw
     assert "/fonts/material-symbols-rounded.woff2" in sw
@@ -116,26 +117,26 @@ def test_v16_10_0_product_identity_bump_preserves_v12_lineage():
     sandbox_api = text(SANDBOX_API)
     sw = text(SW)
 
-    assert json.loads(text(ROOT_PACKAGE))["version"] == "16.10.1"
-    assert json.loads(text(ROOT_PACKAGE_LOCK))["version"] == "16.10.1"
-    assert json.loads(text(TAURI_CONF))["version"] == "16.10.1"
-    assert json.loads(text(PACKAGING_TAURI_CONF))["version"] == "16.10.1"
-    assert json.loads(text(PACKAGING_CAP_PACKAGE))["version"] == "16.10.1"
-    assert json.loads(text(PACKAGING_CAP_PACKAGE_LOCK))["version"] == "16.10.1"
-    assert re.search(r'^version = "16\.10\.1"$', text(TAURI_CARGO), re.MULTILINE)
+    assert json.loads(text(ROOT_PACKAGE))["version"] == "16.10.2"
+    assert json.loads(text(ROOT_PACKAGE_LOCK))["version"] == "16.10.2"
+    assert json.loads(text(TAURI_CONF))["version"] == "16.10.2"
+    assert json.loads(text(PACKAGING_TAURI_CONF))["version"] == "16.10.2"
+    assert json.loads(text(PACKAGING_CAP_PACKAGE))["version"] == "16.10.2"
+    assert json.loads(text(PACKAGING_CAP_PACKAGE_LOCK))["version"] == "16.10.2"
+    assert re.search(r'^version = "16\.10\.2"$', text(TAURI_CARGO), re.MULTILINE)
 
-    assert 'VERSION = "16.10.1"' in trainer
-    assert 'DASHBOARD_VERSION = "16.10.1"' in trainer
-    assert 'FIRMWARE_VERSION_EXPECTED = "v16.10.1"' in trainer
-    assert "PRODUCT_VERSION = '16.10.1';" in app_meta
+    assert 'VERSION = "16.10.2"' in trainer
+    assert 'DASHBOARD_VERSION = "16.10.2"' in trainer
+    assert 'FIRMWARE_VERSION_EXPECTED = "v16.10.2"' in trainer
+    assert "PRODUCT_VERSION = '16.10.2';" in app_meta
     assert "PRODUCT_VERSION_SHORT = 'v16.10';" in app_meta
     assert "PRODUCT_VERSION_LABEL = 'App v16.10';" in app_meta
     assert "import { PRODUCT_VERSION } from './app-meta';" in sandbox_api
     assert "product_version: PRODUCT_VERSION" in sandbox_api
-    assert '#define FW_VERSION "v16.10.1"' in firmware
+    assert '#define FW_VERSION "v16.10.2"' in firmware
     assert "#define SKETCH_VERSION_MAJOR 16" in firmware
     assert "#define SKETCH_VERSION_SUB 10" in firmware
-    assert "#define SKETCH_VERSION_MOD 1" in firmware
+    assert "#define SKETCH_VERSION_MOD 2" in firmware
 
     for schema_id in [
         "rvt-control-api-v12.0",
@@ -286,7 +287,7 @@ def test_manifest_payload_is_plain_manifest():
 
 def test_firmware_ble_contract():
     ino = text(FW)
-    assert '#define FW_VERSION "v16.10.1"' in ino
+    assert '#define FW_VERSION "v16.10.2"' in ino
     assert "#define ENABLE_BLE false" in ino
     assert "NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN" in ino
     assert "void onWrite(NimBLECharacteristic* chr, NimBLEConnInfo& connInfo) override" in ino

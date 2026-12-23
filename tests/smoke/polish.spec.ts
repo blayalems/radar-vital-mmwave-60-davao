@@ -34,8 +34,8 @@ async function applyPolishRoutes(page: Page, options: { offline?: boolean; activ
           ok: true,
           mode: 'live',
           active_session: options.activeLive ? { session_id: 'session-offline-recovery' } : null,
-          trainer_version: '16.10.1',
-          dashboard_version: '16.10.1'
+          trainer_version: '16.10.2',
+          dashboard_version: '16.10.2'
         })
       });
       return;
@@ -102,6 +102,7 @@ async function gotoRoute(page: Page, path: '/home' | '/live' | '/report'): Promi
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
   await page.locator('.initial-loading-overlay').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+  await expect(page.locator('app-layout')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('section.idle-lock-overlay')).toHaveCount(0, { timeout: 15000 });
 }
 
